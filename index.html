@@ -1,0 +1,3059 @@
+<!DOCTYPE html>
+<html lang="en">
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async function(OneSignal) {
+    await OneSignal.init({
+      appId: "71d96024-1680-4637-991e-93df055bc742",
+    });
+  });
+</script>
+<head>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#10b981">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Goalkeeper Pro - Elite Match Engine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+    <script type="module">
+
+import {
+  saveGroupPermanent,
+  restoreGroupsPermanent
+} from "./permanentGroupHistory/permanentGroupHistory.js";
+
+</script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-messaging-compat.js"></script>
+    <style>
+        body { font-family: 'Space Grotesk', sans-serif; }
+        .sporty-font { font-family: 'Rajdhani', sans-serif; }
+        
+        /* Glassmorphism Theme */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .pitch-overlay {
+            background-color: #020617; /* slate-950 */
+            background-image: 
+                linear-gradient(rgba(255,255,255,0.03) 2px, transparent 2px),
+                linear-gradient(90deg, rgba(255,255,255,0.03) 2px, transparent 2px);
+            background-size: 50px 50px;
+        }
+
+        /* TV / Stadium Mode Styles */
+        .tv-stadium-mode {
+            background: #020617 !important;
+            padding: 2rem !important;
+        }
+        .tv-stadium-mode .no-tv { display: none !important; }
+        .tv-stadium-mode #stadium-scoreboard {
+            font-size: 2.5rem;
+            grid-column: span 3 / span 3 !important;
+        }
+
+        /* Intro Animation */
+        #intro-screen {
+            position: fixed; inset: 0; z-index: 9999;
+            background: radial-gradient(circle, #064e3b 0%, #020617 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            animation: fadeOut 1s ease-in-out 2s forwards;
+        }
+        .logo-anim { animation: scaleUp 1s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes scaleUp { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        @keyframes fadeOut { 0% { opacity: 1; visibility: hidden; } 100% { opacity: 0; visibility: hidden; } }
+
+        /* Print CSS for Premium Colored PDF Export */
+        @media print {
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            
+            body { 
+                background-color: #f8fafc !important; 
+                color: #0f172a !important; 
+                background-image: radial-gradient(circle at center, rgba(16, 185, 129, 0.06) 0%, transparent 70%), 
+                                  linear-gradient(rgba(0,0,0,0.02) 1px, transparent 1px),
+                                  linear-gradient(90deg, rgba(0,0,0,0.02) 1px, transparent 1px) !important;
+                background-size: 100% 100%, 35px 35px, 35px 35px !important;
+            }
+            
+            .no-print, #camera-section, #controls-section, #setup-view, nav, .floating-actions, .tactical-section, .possession-section { display: none !important; }
+            #dashboard-view { display: block !important; opacity: 1 !important; grid-template-columns: 1fr !important; }
+            
+            .glass-panel, .glass-card { 
+                background: white !important; 
+                border: 2px solid #cbd5e1 !important; 
+                border-radius: 16px !important;
+                backdrop-filter: none !important; 
+                color: #0f172a !important; 
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04) !important; 
+                height: auto !important;
+                margin-bottom: 24px;
+            }
+            
+            .print-header { display: block !important; border-bottom: 4px solid #10b981; padding-bottom: 20px; margin-bottom: 24px; background: white; padding: 24px; border-radius: 16px; border: 2px solid #cbd5e1; }
+            .print-awards { display: block !important; background: #ecfdf5 !important; border: 2px solid #10b981 !important; padding: 24px; border-radius: 16px; margin-bottom: 24px; }
+            
+            .text-white, .text-gray-400, .text-gray-300, .text-green-400, .text-blue-400, .text-amber-400, .text-purple-400 { color: #1e293b !important; }
+            #dash-home-score, #dash-away-score { color: #0f172a !important; }
+            #status-display { background: #10b981 !important; color: white !important; }
+            
+            #timeline { overflow: visible !important; max-height: none !important; }
+            .lg\:col-span-2 { grid-column: span 1 / span 1 !important; }
+        }
+
+        #weather-canvas {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none; z-index: 1; opacity: 0.65;
+        }
+
+        #intro-screen-3d {
+            position: fixed; inset: 0; z-index: 10000;
+            background: radial-gradient(circle at center, #022c22 0%, #020617 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            perspective: 1200px;
+            animation: fadeOut3D 1.2s ease-in-out 3.5s forwards;
+        }
+        .hologram-3d-card {
+            transform-style: preserve-3d;
+            animation: rotate3DCard 3s cubic-bezier(0.25, 1, 0.5, 1) infinite alternate;
+        }
+        @keyframes rotate3DCard {
+            0% { transform: rotateX(15deg) rotateY(-20deg) translateZ(10px); filter: drop-shadow(0 0 30px rgba(34,197,94,0.2)); }
+            100% { transform: rotateX(-15deg) rotateY(20deg) translateZ(50px); filter: drop-shadow(0 0 60px rgba(16,185,129,0.5)); }
+        }
+        @keyframes fadeOut3D { 0% { opacity: 1; visibility: visible; } 99% { opacity: 0; visibility: visible; } 100% { opacity: 0; visibility: hidden; pointer-events: none; } }
+        @keyframes loadBar { 0% { transform: scale-x(0); } 100% { transform: scale-x(1); } }
+    </style>
+</head>
+<body class="text-white min-h-screen relative overflow-x-hidden pitch-overlay">
+
+    <div id="intro-screen-3d">
+        <div class="hologram-3d-card text-center px-6 py-12 glass-panel rounded-3xl border border-green-500/30 max-w-lg mx-auto">
+            <div class="text-7xl mb-4 animate-bounce">🧤⚡⚽</div>
+            <h1 class="text-5xl md:text-6xl font-black sporty-font tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-green-400 via-emerald-300 to-cyan-400 uppercase drop-shadow-[0_5px_15px_rgba(34,197,94,0.4)]">
+                Goalkeeper Pro
+            </h1>
+            <p class="text-xs font-mono text-cyan-400 tracking-widest uppercase mt-2">Ultra Edition V2.0 // Active 3D Engine</p>
+            <div class="w-full bg-slate-800 h-1.5 rounded-full mt-6 overflow-hidden max-w-xs mx-auto border border-white/10">
+                <div class="bg-gradient-to-r from-green-400 to-cyan-500 h-full w-full rounded-full origin-left scale-x-0 animate-[pulse_1.5s_infinite]" style="animation: loadBar 3.2s linear forwards;"></div>
+            </div>
+            <p class="mt-4 text-green-400 tracking-wider uppercase text-xs font-bold animate-pulse">Initializing Unlocked Matrix Dashboard...</p>
+        </div>
+    </div>
+
+    <div id="auth-view" class="fixed inset-0 bg-slate-950 z-[9000] flex flex-col items-center justify-center p-4 hidden">
+        <div class="glass-panel p-8 rounded-3xl max-w-md w-full text-center space-y-6 shadow-2xl border-t-4 border-t-blue-500">
+            <div class="text-6xl drop-shadow-lg mb-2">🔐</div>
+            <h2 class="text-2xl sm:text-3xl font-black sporty-font text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-400 uppercase tracking-widest">
+                IDENTITY VERIFICATION
+            </h2>
+            <p class="text-xs text-gray-400">Secure sign-in is absolutely mandatory to access the live engine and global network.</p>
+            <button onclick="signInWithGoogle()" class="w-full bg-white text-black font-extrabold py-3.5 rounded-xl flex items-center justify-center gap-3 transition-all hover:bg-gray-200 transform hover:scale-105">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg> 
+                SIGN IN WITH GOOGLE
+            </button>
+        </div>
+    </div>
+
+    <div id="profile-view" class="fixed inset-0 bg-slate-950 z-[8999] flex flex-col items-center justify-center p-4 hidden overflow-y-auto pt-20 pb-10">
+        <div class="glass-panel p-8 rounded-3xl max-w-md w-full text-center space-y-6 shadow-2xl border-t-4 border-t-cyan-500 my-auto">
+            <h2 class="text-2xl sm:text-3xl font-black sporty-font text-cyan-400 uppercase tracking-widest">COACH PROFILE</h2>
+            <p class="text-[11px] text-gray-400">Configure your global identity for live chat synchronization and friend connections.</p>
+            
+            <div class="space-y-4 text-left">
+                <label class="block text-xs font-bold text-gray-300 uppercase mt-4">Gmail Address (Mandatory) <span class="text-red-500">*</span></label>
+                <input type="email" id="coach-email" placeholder="coach@gmail.com" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-cyan-500 transition-colors">
+                
+                <label class="block text-xs font-bold text-gray-300 uppercase mt-4">Phone Number (Mandatory) <span class="text-red-500">*</span></label>
+                <input type="tel" id="coach-phone" placeholder="+1 234 567 8900" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-cyan-500 transition-colors">
+                
+                <label class="block text-xs font-bold text-gray-300 uppercase">Your Display Name</label>
+                <input type="text" id="coach-name" placeholder="Enter your username..." class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-cyan-500 transition-colors">
+                
+                <label class="block text-xs font-bold text-gray-300 uppercase mt-4">Nickname (Optional)</label>
+                <input type="text" id="coach-nickname" placeholder="e.g. The Tactician" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-cyan-500 transition-colors">
+
+                <label class="block text-xs font-bold text-gray-300 uppercase mt-4">Bio (Optional)</label>
+                <textarea id="coach-bio" placeholder="Tell us about your coaching style..." class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-cyan-500 transition-colors"></textarea>
+                
+                <label class="block text-xs font-bold text-gray-300 uppercase mt-4">Custom Profile Picture (Cloudinary Upload)</label>
+                <input type="file" id="coach-pic-upload" accept="image/*" onchange="handleProfilePicUpload(event, 'custom-pic-preview')" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-cyan-500 transition-colors text-sm">
+                <img id="custom-pic-preview" src="" class="w-16 h-16 rounded-full mt-3 hidden border-2 border-cyan-500 object-cover mx-auto">
+                <div id="upload-loading-text" class="text-[10px] text-cyan-400 font-bold text-center mt-2 hidden animate-pulse">Uploading to Cloudinary...</div>
+                
+                <label class="block text-xs font-bold text-gray-300 uppercase mt-4">Or Select Live Avatar</label>
+                <div class="grid grid-cols-4 gap-3 text-2xl" id="avatar-selection">
+                    <button class="avatar-btn p-3 rounded-xl bg-cyan-500/20 border border-cyan-500 transition hover:scale-110 flex items-center justify-center" onclick="selectAvatar('👨‍💼', this)">👨‍💼</button>
+                    <button class="avatar-btn p-3 rounded-xl bg-white/5 border border-white/10 transition hover:scale-110 flex items-center justify-center" onclick="selectAvatar('👩‍💼', this)">👩‍💼</button>
+                    <button class="avatar-btn p-3 rounded-xl bg-white/5 border border-white/10 transition hover:scale-110 flex items-center justify-center" onclick="selectAvatar('🧠', this)">🧠</button>
+                    <button class="avatar-btn p-3 rounded-xl bg-white/5 border border-white/10 transition hover:scale-110 flex items-center justify-center" onclick="selectAvatar('🦁', this)">🦁</button>
+                    <button class="avatar-btn p-3 rounded-xl bg-white/5 border border-white/10 transition hover:scale-110 flex items-center justify-center" onclick="selectAvatar('🦅', this)">🦅</button>
+                    <button class="avatar-btn p-3 rounded-xl bg-white/5 border border-white/10 transition hover:scale-110 flex items-center justify-center" onclick="selectAvatar('🤖', this)">🤖</button>
+                    <button class="avatar-btn p-3 rounded-xl bg-white/5 border border-white/10 transition hover:scale-110 flex items-center justify-center" onclick="selectAvatar('🔥', this)">🔥</button>
+                    <button class="avatar-btn p-3 rounded-xl bg-white/5 border border-white/10 transition hover:scale-110 flex items-center justify-center" onclick="selectAvatar('👽', this)">👽</button>
+                </div>
+            </div>
+            <button onclick="saveProfile()" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-extrabold py-3.5 rounded-xl transition-all shadow-lg shadow-cyan-500/30 uppercase tracking-widest mt-6">
+                ENTER MATCH ENGINE ⚡
+            </button>
+            <button onclick="logoutApp()" class="w-full bg-red-600/20 hover:bg-red-600 border border-red-500/50 text-red-400 hover:text-white font-bold py-3.5 rounded-xl transition-all uppercase tracking-widest mt-2">
+                Log Out / Switch Account
+            </button>
+        </div>
+    </div>
+
+    <div id="nav-profile-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center z-[9500] hidden overflow-y-auto p-4">
+        <div class="glass-panel p-6 sm:p-8 rounded-3xl max-w-md w-full text-center space-y-4 shadow-2xl border-t-4 border-t-emerald-500 my-auto relative">
+            <button onclick="closeNavProfileModal()" class="absolute top-4 right-5 text-gray-400 hover:text-white font-bold text-2xl">✕</button>
+            <h2 class="text-2xl font-black sporty-font text-emerald-400 uppercase tracking-widest">EDIT PROFILE</h2>
+            
+            <div class="space-y-4 text-left">
+                <label class="block text-xs font-bold text-gray-300 uppercase">Gmail Address</label>
+                <input type="email" id="edit-coach-email" readonly class="w-full bg-black/60 border border-white/10 rounded-xl px-4 py-3 text-gray-400 focus:outline-none">
+                
+                <label class="block text-xs font-bold text-gray-300 uppercase mt-4">Phone Number <span class="text-emerald-500">*</span></label>
+                <input type="tel" id="edit-coach-phone" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-emerald-500 transition-colors">
+                
+                <label class="block text-xs font-bold text-gray-300 uppercase">Display Name</label>
+                <input type="text" id="edit-coach-name" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-emerald-500 transition-colors">
+
+                <label class="block text-xs font-bold text-gray-300 uppercase mt-4">Nickname</label>
+                <input type="text" id="edit-coach-nickname" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-emerald-500 transition-colors">
+                
+                <label class="block text-xs font-bold text-gray-300 uppercase mt-4">Bio</label>
+                <textarea id="edit-coach-bio" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-emerald-500 transition-colors"></textarea>
+                
+                <label class="block text-xs font-bold text-gray-300 uppercase mt-4">Update Picture (Cloudinary)</label>
+                <input type="file" accept="image/*" onchange="handleProfilePicUpload(event, 'edit-pic-preview')" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-emerald-500 transition-colors text-sm">
+                <img id="edit-pic-preview" src="" class="w-16 h-16 rounded-full mt-3 hidden border-2 border-emerald-500 object-cover mx-auto">
+            </div>
+            <button onclick="saveEditedProfile()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-3 rounded-xl transition-all shadow-lg uppercase tracking-widest mt-6">
+                SAVE CHANGES 💾
+            </button>
+            <button onclick="logoutApp()" class="w-full bg-red-600/20 hover:bg-red-600 border border-red-500/50 text-red-400 hover:text-white font-bold py-3 rounded-xl transition-all uppercase mt-2">
+                Log Out
+            </button>
+        </div>
+    </div>
+
+    <canvas id="weather-canvas" class="no-print"></canvas>
+
+    <div id="intro-screen">
+        <div class="logo-anim text-center px-4">
+            <div class="text-6xl md:text-7xl mb-4 drop-shadow-2xl">🧤⚽</div>
+            <h1 class="text-4xl sm:text-5xl md:text-7xl font-black sporty-font tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-emerald-200 uppercase drop-shadow-lg text-center">
+                Goalkeeper Pro
+            </h1>
+            <p class="mt-4 text-green-400 tracking-widest uppercase text-sm font-bold animate-pulse">Welcome to the Elite Match Engine...</p>
+        </div>
+    </div>
+
+    <nav id="main-nav" class="glass-panel sticky top-0 z-50 px-4 md:px-6 py-4 flex flex-col sm:flex-row justify-between items-center gap-4 shadow-2xl no-print hidden">
+        <div class="flex items-center gap-3">
+            <span class="text-3xl drop-shadow-lg">🧤</span>
+            <h1 class="text-xl sm:text-2xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-emerald-300 sporty-font">
+                GOALKEEPER<span class="text-white text-md font-bold px-1.5 py-0.5 bg-green-500 rounded ml-1 text-xs text-black">PRO</span>
+            </h1>
+        </div>
+        <div class="flex flex-wrap justify-center items-center gap-2 md:gap-3 w-full sm:w-auto">
+            <button onclick="openCrossDeviceSyncModal()" class="bg-cyan-600/30 hover:bg-cyan-600 border border-cyan-500 text-cyan-200 hover:text-white px-3 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-1">
+                📲 Sync
+            </button>
+            <button onclick="triggerWhistle()" class="bg-red-600/30 hover:bg-red-600 border border-red-500 text-red-200 hover:text-white px-3 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-1">
+                📢 Whistle
+            </button>
+            <button onclick="toggleStadiumTVMode()" class="bg-indigo-600/30 hover:bg-indigo-600 border border-indigo-500 text-indigo-300 hover:text-white px-3 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-1">
+                📺 TV Mode
+            </button>
+            <button onclick="shareMatch()" class="bg-emerald-600/20 hover:bg-emerald-600 border border-emerald-500/50 text-emerald-400 hover:text-white px-3 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-1.5">
+                📱 Share
+            </button>
+            <button onclick="saveMatchHistory()" id="btn-save" class="bg-blue-600/20 hover:bg-blue-600 border border-blue-500/50 text-blue-400 hover:text-white px-3 py-2 rounded-xl font-bold text-xs uppercase transition-all">
+                💾 Save
+            </button>
+            <button onclick="exportToCSV()" class="bg-orange-600/20 hover:bg-orange-600 border border-orange-500/50 text-orange-400 hover:text-white px-3 py-2 rounded-xl font-bold text-xs uppercase transition-all">
+                📊 CSV
+            </button>
+            <button onclick="window.print()" class="bg-white/10 hover:bg-white border border-white/20 text-white hover:text-black px-3 py-2 rounded-xl font-bold text-xs uppercase transition-all">
+                🖨️ PDF
+            </button>
+            <button onclick="openFriendsModal()" class="bg-fuchsia-600/20 hover:bg-fuchsia-600 border border-fuchsia-500/50 text-fuchsia-400 hover:text-white px-3 py-2 rounded-xl font-bold text-xs uppercase transition-all flex items-center gap-1.5">
+                👥 Friends
+            </button>
+            <button onclick="openNavProfileModal()" id="circular-profile-btn" class="w-10 h-10 rounded-full border-2 border-emerald-400 flex items-center justify-center bg-black/40 overflow-hidden shadow-[0_0_10px_rgba(16,185,129,0.5)] transition transform hover:scale-110 ml-2" title="View Coach Profile">
+                <span class="text-xl">👤</span>
+            </button>
+        </div>
+    </nav>
+
+    <div id="floating-actions" class="floating-actions fixed bottom-4 right-4 sm:bottom-6 sm:right-6 flex flex-col gap-3 z-50 no-print hidden">
+        <button onclick="openFriendsModal()" class="bg-fuchsia-600 hover:bg-fuchsia-500 text-white rounded-full w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center text-xl sm:text-2xl shadow-lg shadow-fuchsia-500/50 transition transform hover:scale-110" title="Friends Network">
+            👥
+        </button>
+        <button onclick="openSyncCodesBox()" class="bg-gradient-to-r from-cyan-500 to-blue-600 hover:scale-110 rounded-full w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center shadow-xl text-xl sm:text-2xl transition" title="Quick Import/Export Code">🧬</button>
+        <button onclick="openChat()" class="bg-blue-600 hover:bg-blue-500 text-white rounded-full w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center text-xl sm:text-2xl shadow-lg shadow-blue-500/50 transition transform hover:scale-110" title="Live Chat">
+            💬
+        </button>
+        <button onclick="openHistory()" class="bg-amber-500 hover:bg-amber-400 text-white rounded-full w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center text-xl sm:text-2xl shadow-lg shadow-amber-500/50 transition transform hover:scale-110" title="Match History">
+            📜
+        </button>
+        <button onclick="startNewMatch()" class="bg-green-500 hover:bg-green-400 text-black font-bold rounded-full px-4 sm:px-5 h-12 sm:h-14 flex items-center justify-center text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-green-500/50 transition transform hover:scale-110" title="Start New Match">
+            ➕ Match
+        </button>
+    </div>
+
+    <div id="setup-view" class="transition-opacity duration-500 px-2 sm:px-4 hidden">
+        <div class="glass-panel rounded-3xl p-4 sm:p-6 md:p-8 max-w-4xl mx-auto mt-6">
+            <div class="border-b border-white/10 pb-5 mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-white to-green-400 sporty-font flex items-center gap-2">
+                        ⚙️ INITIALIZE NEW MATCH ENGINE
+                    </h2>
+                    <p class="text-gray-400 text-xs sm:text-sm mt-1">Configure teams, rosters, environmental parameters, and analytics parameters.</p>
+                </div>
+                <button onclick="openCrossDeviceSyncModal()" class="w-full md:w-auto bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-400 font-bold px-4 py-2 rounded-xl text-xs uppercase transition-all">
+                    📥 Paste Match Import Code
+                </button>
+            </div>
+            <form class="space-y-8" onsubmit="event.preventDefault();">
+                <div class="space-y-4">
+                    <h3 class="text-sm font-bold tracking-wider text-green-400 uppercase flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-green-500"></span> Teams & Captains
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="glass-card p-4 sm:p-5 rounded-2xl border-t-4 border-t-green-500">
+                            <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Home Team Name</label>
+                            <input type="text" id="setup-home-team" placeholder="e.g. FC Falcons" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white font-bold focus:outline-none focus:border-green-500 transition-colors mb-4">
+
+                            <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Home Captain Name</label>
+                            <input type="text" id="setup-home-cap" placeholder="e.g. Rahul Sharma" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-green-500 transition-colors">
+                        </div>
+                        <div class="glass-card p-4 sm:p-5 rounded-2xl border-t-4 border-t-emerald-400">
+                            <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Away Team Name</label>
+                            <input type="text" id="setup-away-team" placeholder="e.g. Wolfpack United" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white font-bold focus:outline-none focus:border-emerald-500 transition-colors mb-4">
+
+                            <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Away Captain Name</label>
+                            <input type="text" id="setup-away-cap" placeholder="e.g. Aman Gupta" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-emerald-500 transition-colors">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <h3 class="text-sm font-bold tracking-wider text-green-400 uppercase flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-green-500"></span> Player Lineups (One Per Line)
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="glass-card p-4 sm:p-5 rounded-2xl">
+                            <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Home Squad Roster</label>
+                            <textarea id="setup-home-players" rows="4" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-green-500" placeholder="Rahul (GK)&#10;Vikram (ST)&#10;Amit (CM)"></textarea>
+                        </div>
+                        <div class="glass-card p-4 sm:p-5 rounded-2xl">
+                            <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Away Squad Roster</label>
+                            <textarea id="setup-away-players" rows="4" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-emerald-500" placeholder="Aman (GK)&#10;Carlos (ST)&#10;Ravi (CM)"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <h3 class="text-sm font-bold tracking-wider text-green-400 uppercase flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-green-500"></span> Squad Formations & Blueprint Presets
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Home Tactical Alignment</label>
+                            <select id="setup-home-formation" onchange="applyFormationPreset('home', this.value)" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-green-500 appearance-none">
+                                <option value="4-4-2">Standard 4-4-2 Block</option>
+                                <option value="4-3-3">Attacking 4-3-3 Wingers</option>
+                                <option value="3-5-2">Midfield Overload 3-5-2</option>
+                                <option value="5-4-1">Bus Parking 5-4-1 Defensive</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Away Tactical Alignment</label>
+                            <select id="setup-away-formation" onchange="applyFormationPreset('away', this.value)" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-emerald-500 appearance-none">
+                                <option value="4-4-2">Standard 4-4-2 Block</option>
+                                <option value="4-3-3">Attacking 4-3-3 Wingers</option>
+                                <option value="3-5-2">Midfield Overload 3-5-2</option>
+                                <option value="5-4-1">Bus Parking 5-4-1 Defensive</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <h3 class="text-sm font-bold tracking-wider text-green-400 uppercase flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-green-500"></span> Logistics, Arena & Environment
+                    </h3>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Kickoff Date & Time</label>
+                            <input type="datetime-local" id="setup-date" class="w-full bg-black/40 border border-white/10 rounded-xl px-3 py-3 text-white focus:outline-none focus:border-green-500 transition-colors [color-scheme:dark]">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Ground / Turf</label>
+                            <input type="text" id="setup-ground" placeholder="Arena Turf Pitch 1" class="w-full bg-black/40 border border-white/10 rounded-xl px-3 py-3 text-white focus:outline-none focus:border-green-500 transition-colors">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Pitch Surface</label>
+                            <select id="setup-surface" class="w-full bg-black/40 border border-white/10 rounded-xl px-3 py-3 text-white focus:outline-none focus:border-green-500 appearance-none [color-scheme:dark]">
+                                <option value="Natural Grass">Natural Grass</option>
+                                <option value="Artificial Turf">Artificial Turf</option>
+                                <option value="Indoor Futsal Mat">Indoor Futsal Mat</option>
+                                <option value="Gravel/Hard Ground">Gravel / Hard Ground</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Weather Profile</label>
+                            <select id="setup-weather" class="w-full bg-black/40 border border-white/10 rounded-xl px-3 py-3 text-white focus:outline-none focus:border-green-500 appearance-none [color-scheme:dark]">
+                                <option value="Clear / Sunny">Clear & Sunny ☀️</option>
+                                <option value="Overcast / Clouded">Overcast ☁️</option>
+                                <option value="Rainy / Slick Pitch">Rainy 🌧️</option>
+                                <option value="Night / Floodlights">Night / Lights 🌃</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <h3 class="text-sm font-bold tracking-wider text-green-400 uppercase flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-green-500"></span> Match Logistics & Officials
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="sm:col-span-1">
+                            <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Match Official (Ref)</label>
+                            <input type="text" id="setup-ref" placeholder="Enter Referee Name" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-green-500 transition-colors">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Tournament Phase</label>
+                            <select id="setup-phase" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-green-500 appearance-none">
+                                <option value="Friendly Match">Friendly</option>
+                                <option value="Group Stage">Group Stage</option>
+                                <option value="Knockout">Knockout</option>
+                                <option value="Final">Final</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Duration Match Limit</label>
+                            <select id="setup-duration" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-green-500 appearance-none">
+                                <option value="30">30 Mins (15x15)</option>
+                                <option value="60">60 Mins (30x30)</option>
+                                <option value="90">90 Mins (45x45)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-6 border-t border-white/10 flex justify-center sm:justify-end gap-4">
+                    <button type="button" onclick="startApp()" class="w-full sm:w-auto bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-400 hover:to-emerald-500 text-slate-950 font-extrabold px-8 py-3 rounded-xl shadow-lg shadow-green-900/50 transition-all transform hover:scale-105 text-sm sm:text-base">
+                        LAUNCH MATCH ENGINE ⚽
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="dashboard-view" class="hidden max-w-7xl mx-auto p-2 sm:p-4 md:p-6 grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 relative z-10 opacity-0 transition-opacity duration-700">
+        
+        <div class="print-header hidden w-full col-span-3">
+            <h2 class="text-4xl font-black uppercase text-center mb-6 sporty-font" style="color:#10b981;">OFFICIAL MATCH METRICS REPORT</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 text-sm">
+                <div class="space-y-2">
+                    <p class="font-bold text-lg border-b border-slate-300 mb-2 pb-1 text-slate-800">Match Core Logistics</p>
+                    <p><strong>Date & Time:</strong> <span id="print-date"></span></p>
+                    <p><strong>Venue / Ground:</strong> <span id="print-venue"></span></p>
+                    <p><strong>Surface Type:</strong> <span id="print-surface-val"></span> | <strong>Weather:</strong> <span id="print-weather-val"></span></p>
+                    <p><strong>Match Referee:</strong> <span id="print-referee"></span></p>
+                    <p><strong>Tournament Phase:</strong> <span id="print-phase"></span></p>
+                </div>
+                <div class="space-y-2">
+                    <p class="font-bold text-lg border-b border-slate-300 mb-2 pb-1 text-slate-800">Teams & Rosters Summary</p>
+                    <p><strong>Home Squad:</strong> <span id="print-home"></span> (Capt. <span id="print-home-cap-val"></span>)</p>
+                    <p><strong>Away Squad:</strong> <span id="print-away"></span> (Capt. <span id="print-away-cap-val"></span>)</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="print-awards-section" class="print-awards hidden w-full col-span-3">
+            <h3 class="text-2xl font-black uppercase text-center mb-4 sporty-font text-emerald-800">🏆 Post-Match Awards & Performance Records</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                <div class="bg-white p-3 rounded-xl border border-emerald-200">
+                    <p class="text-xs text-slate-500 uppercase font-bold">🌟 Man of the Match</p>
+                    <p class="font-bold text-lg text-slate-800" id="print-award-motm">-</p>
+                </div>
+                <div class="bg-white p-3 rounded-xl border border-emerald-200">
+                    <p class="text-xs text-slate-500 uppercase font-bold">⚽ Golden Boot (Scorer)</p>
+                    <p class="font-bold text-lg text-slate-800" id="print-award-scorer">-</p>
+                </div>
+                <div class="bg-white p-3 rounded-xl border border-emerald-200">
+                    <p class="text-xs text-slate-500 uppercase font-bold">🧤 Golden Glove (Most Saves)</p>
+                    <p class="font-bold text-lg text-slate-800" id="print-award-gk">-</p>
+                </div>
+                <div class="bg-white p-3 rounded-xl border border-emerald-200">
+                    <p class="text-xs text-slate-500 uppercase font-bold">🏆 Player of Tournament</p>
+                    <p class="font-bold text-lg text-slate-800" id="print-award-pot">-</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="stadium-scoreboard" class="lg:col-span-2 space-y-6">
+            
+            <div class="glass-panel rounded-3xl p-4 sm:p-6 md:p-8 relative overflow-hidden">
+                <div class="absolute -top-20 -right-20 w-64 h-64 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none no-print"></div>
+                
+                <div class="flex flex-wrap justify-center sm:justify-between items-center gap-2 mb-6 relative z-10 no-print border-b border-white/10 pb-6">
+                    <div class="flex flex-wrap justify-center gap-2 w-full sm:w-auto">
+                        <button onclick="timerAction('start')" class="bg-green-500/20 hover:bg-green-500/40 border border-green-500/50 text-green-400 px-3 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition">▶ Start</button>
+                        <button onclick="timerAction('pause')" class="bg-amber-500/20 hover:bg-amber-500/40 border border-amber-500/50 text-amber-400 px-3 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition">⏸ Pause</button>
+                        <button onclick="timerAction('half')" class="bg-blue-500/20 hover:bg-blue-500/40 border border-blue-500/50 text-blue-400 px-3 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition">⏱ Half</button>
+                        <button onclick="timerAction('reset')" class="bg-red-500/20 hover:bg-red-500/40 border border-red-500/50 text-red-400 px-3 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition">🔄 Reset</button>
+                    </div>
+                    <button onclick="openAwardsModal()" class="w-full sm:w-auto mt-2 sm:mt-0 bg-purple-600 hover:bg-purple-500 border border-purple-400 text-white px-4 py-2 rounded-xl font-bold text-xs uppercase tracking-widest transition shadow-lg shadow-purple-500/30">
+                        🏁 Full Time & Awards
+                    </button>
+                </div>
+
+                <div class="flex justify-between items-center w-full relative z-10">
+                    <div class="flex flex-col items-center w-1/3 text-center overflow-hidden">
+                        <h3 class="text-xl sm:text-2xl md:text-5xl font-black tracking-wide text-white mb-1 truncate w-full sporty-font" id="dash-home-name">HOME</h3>
+                        <span class="text-[10px] sm:text-xs font-bold text-green-400 uppercase tracking-widest hidden sm:block">HOME ROSTER SQUAD</span>
+                    </div>
+
+                    <div class="flex flex-col items-center w-1/3">
+                        <div id="status-display" class="bg-emerald-500/20 border border-emerald-500/40 text-green-400 text-[10px] sm:text-sm font-bold px-4 py-1.5 rounded-full mb-2 tracking-widest uppercase shadow-[0_0_10px_rgba(16,185,129,0.2)] whitespace-nowrap">
+                            1ST HALF
+                        </div>
+                        <div id="clock-display" class="text-3xl sm:text-5xl md:text-6xl font-bold text-white mb-2 tabular-nums">00:00</div>
+                        <div class="text-5xl sm:text-6xl md:text-8xl font-black tracking-tighter text-white flex items-center justify-center gap-2 sm:gap-4 sporty-font drop-shadow-2xl">
+                            <span id="dash-home-score">0</span>
+                            <span class="text-white/20 text-3xl sm:text-5xl font-light pb-1 sm:pb-2">-</span>
+                            <span id="dash-away-score">0</span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col items-center w-1/3 text-center overflow-hidden">
+                        <h3 class="text-xl sm:text-2xl md:text-5xl font-black tracking-wide text-white mb-1 truncate w-full sporty-font" id="dash-away-name">AWAY</h3>
+                        <span class="text-[10px] sm:text-xs font-bold text-emerald-400 uppercase tracking-widest hidden sm:block">AWAY ROSTER SQUAD</span>
+                    </div>
+                </div>
+
+                <div class="mt-6 p-3 bg-black/60 rounded-xl border border-white/5 relative z-10 no-print">
+                    <p class="text-[9px] tracking-widest font-bold text-green-400 uppercase mb-1 flex items-center gap-1">🗣️ Live Generative Commentary Box</p>
+                    <p id="live-commentary-text" class="text-xs text-gray-300 italic">Engine standardizing parameters... Ready for kickoff sequence data streaming.</p>
+                </div>
+
+                <div class="mt-4 pt-4 border-t border-white/5 text-center text-[10px] text-gray-500 hidden md:block no-print">
+                    💻 Laptop Shortcuts: <kbd class="bg-white/10 px-1 rounded">Space</kbd> Pause/Play | <kbd class="bg-white/10 px-1 rounded">H</kbd> Home Goal | <kbd class="bg-white/10 px-1 rounded">A</kbd> Away Goal
+                </div>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-4 no-print grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+                <div class="text-center sm:text-left">
+                    <p class="text-xs font-bold tracking-widest uppercase text-emerald-400">📣 Stadium Ambient Crowds</p>
+                    <p class="text-[10px] text-gray-400">Procedural audio engine tracking live mood.</p>
+                </div>
+                <div class="flex justify-center gap-2 col-span-2">
+                    <button onclick="toggleStadiumCrowdAmbient()" id="stadium-ambient-btn" class="bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 font-bold text-xs px-4 py-2 rounded-xl transition hover:bg-emerald-600 hover:text-white">🔊 Turn Ambience On</button>
+                    <button onclick="triggerCrowdBlast('cheer')" class="bg-blue-600/20 border border-blue-500/40 text-blue-300 font-bold text-xs px-3 py-2 rounded-xl transition hover:bg-blue-600 hover:text-white">🔥 Crowd Cheer</button>
+                    <button onclick="triggerCrowdBlast('boo')" class="bg-red-600/20 border border-red-500/40 text-red-300 font-bold text-xs px-3 py-2 rounded-xl transition hover:bg-red-600 hover:text-white">👎 Crowd Boo</button>
+                </div>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-3 sm:p-4 grid grid-cols-3 md:grid-cols-6 text-center items-center gap-y-4 divide-x divide-white/10">
+                <div class="px-1">
+                    <p class="text-[8px] sm:text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-1">🧤 Saves</p>
+                    <div class="flex justify-center gap-2 font-bold font-mono text-base sm:text-lg">
+                        <span id="stat-home-saves" class="text-green-400">0</span>
+                        <span class="text-gray-600">:</span>
+                        <span id="stat-away-saves" class="text-emerald-400">0</span>
+                    </div>
+                </div>
+                <div class="px-1">
+                    <p class="text-[8px] sm:text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-1">🎯 Shots on Target</p>
+                    <div class="flex justify-center gap-2 font-bold font-mono text-base sm:text-lg">
+                        <span id="stat-home-shots" class="text-blue-400">0</span>
+                        <span class="text-gray-600">:</span>
+                        <span id="stat-away-shots" class="text-blue-400">0</span>
+                    </div>
+                </div>
+                <div class="px-1">
+                    <p class="text-[8px] sm:text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-1">🚩 Corners</p>
+                    <div class="flex justify-center gap-2 font-bold font-mono text-base sm:text-lg">
+                        <span id="stat-home-corners" class="text-indigo-400">0</span>
+                        <span class="text-gray-600">:</span>
+                        <span id="stat-away-corners" class="text-indigo-400">0</span>
+                    </div>
+                </div>
+                <div class="px-1">
+                    <p class="text-[8px] sm:text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-1">🏁 Offsides</p>
+                    <div class="flex justify-center gap-2 font-bold font-mono text-base sm:text-lg">
+                        <span id="stat-home-offsides" class="text-yellow-500">0</span>
+                        <span class="text-gray-600">:</span>
+                        <span id="stat-away-offsides" class="text-yellow-500">0</span>
+                    </div>
+                </div>
+                <div class="px-1">
+                    <p class="text-[8px] sm:text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-1">🛑 Fouls</p>
+                    <div class="flex justify-center gap-2 font-bold font-mono text-base sm:text-lg">
+                        <span id="stat-home-fouls" class="text-orange-400">0</span>
+                        <span class="text-gray-600">:</span>
+                        <span id="stat-away-fouls" class="text-orange-400">0</span>
+                    </div>
+                </div>
+                <div class="px-1">
+                    <p class="text-[8px] sm:text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-1">🟨 🟥 Cards</p>
+                    <div class="flex justify-center gap-2 font-bold font-mono text-base sm:text-lg">
+                        <span id="stat-home-cards" class="text-amber-400">0</span>
+                        <span class="text-gray-600">:</span>
+                        <span id="stat-away-cards" class="text-amber-400">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-panel rounded-xl p-3 grid grid-cols-2 text-center border border-white/5 bg-slate-900/40">
+                <div>
+                    <p class="text-[9px] uppercase tracking-wider text-gray-400 font-bold mb-0.5">📐 Home Free Kicks Granted</p>
+                    <p id="stat-home-fk" class="font-mono text-md font-black text-yellow-400">0</p>
+                </div>
+                <div class="border-l border-white/10">
+                    <p class="text-[9px] uppercase tracking-wider text-gray-400 font-bold mb-0.5">📐 Away Free Kicks Granted</p>
+                    <p id="stat-away-fk" class="font-mono text-md font-black text-yellow-400">0</p>
+                </div>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-4 possession-section no-print">
+                <div class="flex justify-between items-center text-xs font-bold uppercase tracking-widest text-gray-400 mb-2">
+                    <span class="text-green-400">Home Possession: <span id="possession-home-txt">50</span>%</span>
+                    <span>⚽ Live Ball Possession Tracker</span>
+                    <span class="text-emerald-400">Away Possession: <span id="possession-away-txt">50</span>%</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button onclick="adjustPossession(-5)" class="bg-white/5 hover:bg-white/10 px-2.5 py-1 rounded-md text-xs font-bold">◀</button>
+                    <input type="range" id="possession-slider" min="10" max="90" value="50" oninput="updatePossessionBar(this.value)" class="w-full h-3 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-green-500">
+                    <button onclick="adjustPossession(5)" class="bg-white/5 hover:bg-white/10 px-2.5 py-1 rounded-md text-xs font-bold">▶</button>
+                </div>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-4 no-print mb-4">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-sm font-bold tracking-widest text-cyan-400 uppercase">📊 Live Player Stats</h3>
+                    <button onclick="renderPlayerStats()" class="bg-cyan-600/20 border border-cyan-500/40 text-cyan-300 font-bold text-xs px-3 py-1 rounded transition hover:bg-cyan-600 hover:text-white">Refresh</button>
+                </div>
+                <div id="player-stats-container" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-mono text-gray-300 max-h-40 overflow-y-auto">
+                    <div class="italic text-gray-500">Log events to see player stats appear here...</div>
+                </div>
+            </div>
+
+            <div id="controls-section" class="glass-panel rounded-2xl p-4 sm:p-6 no-print">
+                <h4 class="text-sm font-bold tracking-widest text-green-400 uppercase mb-4 border-b border-white/10 pb-4">🛡️ Match Analytics Loggers & Performance Evaluators</h4>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                    <div class="glass-card p-3 sm:p-4 rounded-xl border-l-4 border-l-green-500">
+                        <button onclick="openPlayerModal('home', 'GOAL')" class="w-full bg-green-600/30 hover:bg-green-600/50 border border-green-500/50 text-white font-bold py-3 rounded-lg text-xs tracking-wider transition mb-2 shadow-lg shadow-green-500/10">⚽ GOAL (HOME)</button>
+                        
+                        <div class="grid grid-cols-2 gap-2 mb-2">
+                            <button onclick="openPlayerModal('home', 'ASSIST')" class="bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/30 text-emerald-300 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">👟 ASSIST</button>
+                            <button onclick="openPlayerModal('home', 'SHOT ON TARGET')" class="bg-blue-600/20 hover:bg-blue-600/40 border border-blue-500/30 text-blue-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🎯 SHOT TARGET</button>
+                            <button onclick="openPlayerModal('home', 'CORNER KICK')" class="bg-indigo-600/20 hover:bg-indigo-600/40 border border-indigo-500/30 text-indigo-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🚩 CORNER</button>
+                            <button onclick="openPlayerModal('home', 'OFFSIDE')" class="bg-yellow-600/20 hover:bg-yellow-600/40 border border-yellow-500/30 text-yellow-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🏁 OFFSIDE</button>
+                            <button onclick="openPlayerModal('home', 'PEN. GOAL')" class="bg-teal-500/20 hover:bg-teal-500/40 border border-teal-500/30 text-teal-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🎯 PENALTY</button>
+                            <button onclick="openPlayerModal('home', 'GK SAVE')" class="bg-emerald-500/20 hover:bg-emerald-500/40 border border-emerald-500/30 text-emerald-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🧤 GK SAVE</button>
+                            <button onclick="openPlayerModal('home', 'SUB')" class="bg-purple-500/20 hover:bg-purple-500/40 border border-purple-500/30 text-purple-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🔄 SUB</button>
+                            <button onclick="openPlayerModal('home', 'YELLOW')" class="bg-amber-500/20 hover:bg-amber-500/40 border border-amber-500/30 text-amber-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🟨 YELLOW</button>
+                            <button onclick="openPlayerModal('home', 'RED')" class="bg-red-500/20 hover:bg-red-500/40 border border-red-500/30 text-red-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🟥 RED</button>
+                            <button onclick="openPlayerModal('home', 'FOUL')" class="bg-orange-500/20 hover:bg-orange-500/40 border border-orange-500/30 text-orange-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🛑 FOUL</button>
+                            <button onclick="openPlayerModal('home', 'HAND')" class="bg-orange-500/20 hover:bg-orange-500/40 border border-orange-500/30 text-orange-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">✋ HAND</button>
+                            <button onclick="openPlayerModal('home', 'FREE KICK')" class="bg-yellow-500/20 hover:bg-yellow-500/40 border border-yellow-500/40 text-yellow-300 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">📐 FREE KICK</button>
+                        </div>
+                        <button onclick="openPlayerModal('home', 'OUTSIDE')" class="w-full bg-gray-500/20 hover:bg-gray-500/40 border border-gray-500/30 text-gray-300 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🚩 OUTSIDE (THROW-IN)</button>
+                    </div>
+
+                    <div class="glass-card p-3 sm:p-4 rounded-xl border-l-4 border-l-emerald-400">
+                        <button onclick="openPlayerModal('away', 'GOAL')" class="w-full bg-green-600/30 hover:bg-green-600/50 border border-green-500/50 text-white font-bold py-3 rounded-lg text-xs tracking-wider transition mb-2 shadow-lg shadow-green-500/10">⚽ GOAL (AWAY)</button>
+                        
+                        <div class="grid grid-cols-2 gap-2 mb-2">
+                            <button onclick="openPlayerModal('away', 'ASSIST')" class="bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/30 text-emerald-300 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">👟 ASSIST</button>
+                            <button onclick="openPlayerModal('away', 'SHOT ON TARGET')" class="bg-blue-600/20 hover:bg-blue-600/40 border border-blue-500/30 text-blue-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🎯 SHOT TARGET</button>
+                            <button onclick="openPlayerModal('away', 'CORNER KICK')" class="bg-indigo-600/20 hover:bg-indigo-600/40 border border-indigo-500/30 text-indigo-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🚩 CORNER</button>
+                            <button onclick="openPlayerModal('away', 'OFFSIDE')" class="bg-yellow-600/20 hover:bg-yellow-600/40 border border-yellow-500/30 text-yellow-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🏁 OFFSIDE</button>
+                            <button onclick="openPlayerModal('away', 'PEN. GOAL')" class="bg-teal-500/20 hover:bg-teal-500/40 border border-teal-500/30 text-teal-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🎯 PENALTY</button>
+                            <button onclick="openPlayerModal('away', 'GK SAVE')" class="bg-emerald-500/20 hover:bg-emerald-500/40 border border-emerald-500/30 text-emerald-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🧤 GK SAVE</button>
+                            <button onclick="openPlayerModal('away', 'SUB')" class="bg-purple-500/20 hover:bg-purple-500/40 border border-purple-500/30 text-purple-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🔄 SUB</button>
+                            <button onclick="openPlayerModal('away', 'YELLOW')" class="bg-amber-500/20 hover:bg-amber-500/40 border border-amber-500/30 text-amber-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🟨 YELLOW</button>
+                            <button onclick="openPlayerModal('away', 'RED')" class="bg-red-500/20 hover:bg-red-500/40 border border-red-500/30 text-red-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🟥 RED</button>
+                            <button onclick="openPlayerModal('away', 'FOUL')" class="bg-orange-500/20 hover:bg-orange-500/40 border border-orange-500/30 text-orange-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🛑 FOUL</button>
+                            <button onclick="openPlayerModal('away', 'HAND')" class="bg-orange-500/20 hover:bg-orange-500/40 border border-orange-500/30 text-orange-400 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">✋ HAND</button>
+                            <button onclick="openPlayerModal('away', 'FREE KICK')" class="bg-yellow-500/20 hover:bg-yellow-500/40 border border-yellow-500/40 text-yellow-300 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">📐 FREE KICK</button>
+                        </div>
+                        <button onclick="openPlayerModal('away', 'OUTSIDE')" class="w-full bg-gray-500/20 hover:bg-gray-500/40 border border-gray-500/30 text-gray-300 font-bold py-2 rounded-lg text-[10px] sm:text-xs tracking-wider transition">🚩 OUTSIDE (THROW-IN)</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-4 tactical-section no-print">
+                <div class="flex flex-col sm:flex-row justify-between items-center gap-2 mb-3">
+                    <h3 class="text-sm font-bold tracking-widest text-emerald-400 uppercase">📋 Live Interactive Tactical Coach Blackboard</h3>
+                    <button onclick="clearTacticalCanvas()" class="bg-white/10 hover:bg-white/20 border border-white/20 px-3 py-1 rounded text-[11px] font-bold uppercase transition">Wipe Screen</button>
+                </div>
+                <div class="relative w-full aspect-[16/9] md:aspect-[2.5/1] bg-emerald-950/60 border border-emerald-500/20 rounded-xl overflow-hidden">
+                    <canvas id="tactical-canvas" class="absolute inset-0 w-full h-full cursor-crosshair"></canvas>
+                </div>
+            </div>
+
+            <div id="camera-section" class="glass-panel rounded-2xl p-4 sm:p-6 no-print">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-sm font-bold tracking-widest text-gray-300 uppercase">📷 Referee Match Cam Recorder</h3>
+                    <div id="rec-indicator" class="hidden text-[10px] font-bold bg-red-600 px-3 py-1 rounded-md tracking-widest uppercase animate-pulse">⏺ RECORDING CLIP</div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+                    <div class="md:col-span-2 relative aspect-video bg-black rounded-xl overflow-hidden shadow-2xl border border-white/10">
+                        <video id="ref-camera" autoplay muted playsinline class="w-full h-full object-cover"></video>
+                    </div>
+                    <div class="flex flex-col justify-center space-y-3">
+                        <button onclick="toggleCamera()" class="w-full bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold py-3 sm:py-4 rounded-xl text-xs tracking-wider transition animate-pulse" id="cam-btn">
+                            TURN CAM ON
+                        </button>
+                        <button onclick="startRec()" class="hidden w-full bg-red-500/20 hover:bg-red-500 border border-red-500/50 text-red-400 hover:text-white font-bold py-3 sm:py-4 rounded-xl text-xs tracking-wider transition mt-4" id="rec-start-btn">
+                            ⏺ RECORD CLIP
+                        </button>
+                        <button onclick="stopRec()" class="hidden w-full bg-white text-black font-bold py-3 sm:py-4 rounded-xl text-xs tracking-wider transition mt-4" id="rec-stop-btn">
+                            ⏹ STOP & SAVE CLIP
+                        </button>
+                        <button onclick="toggleTorch()" class="w-full bg-yellow-500/20 hover:bg-yellow-500/40 border border-yellow-500/50 text-yellow-300 font-bold py-3 sm:py-4 rounded-xl text-xs tracking-wider transition mt-4" id="torch-btn">
+                            🔦 TOGGLE TORCH
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="gallery-backup-section" class="glass-panel rounded-2xl p-4 sm:p-6 no-print mt-6">
+                <h3 class="text-sm font-bold tracking-widest text-cyan-400 uppercase mb-4 flex items-center gap-2">
+                    🎬 Synced Cloud Video Gallery
+                </h3>
+                <div id="gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                    <div id="gallery-empty-msg" class="col-span-full text-center text-xs text-gray-500 py-4 italic">
+                        No cloud videos uploaded yet. Save a clip from Referee Cam to backup automatically across all devices.
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="space-y-6 no-tv">
+            <div class="glass-panel rounded-3xl p-4 sm:p-6 flex flex-col h-[60vh] md:h-[850px] border-t-4 border-t-blue-500">
+                <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-4">
+                    <h3 class="text-sm font-bold tracking-widest text-blue-400 uppercase">⏱️ Match Engine Timeline Log</h3>
+                </div>
+                <div id="timeline" class="space-y-3 overflow-y-auto pr-2 flex-1">
+                    <div class="text-gray-500 text-sm text-center mt-10">Waiting for engine setup parameters initialization...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="cross-device-sync-modal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-cyan-500/30 rounded-3xl p-6 max-w-lg w-full shadow-2xl space-y-4 font-sans">
+            <div class="flex justify-between items-center border-b border-white/10 pb-3">
+                <h3 class="text-lg font-black tracking-wide text-cyan-400 sporty-font">📲 CROSS-DEVICE MATCH CODE SYNC MANAGER</h3>
+                <button onclick="closeCrossDeviceSyncModal()" class="text-gray-400 hover:text-white text-xl">✕</button>
+            </div>
+            
+            <div class="space-y-2">
+                <label class="block text-xs font-bold text-gray-300 uppercase">📋 Export Current Match Sync Code</label>
+                <p class="text-[11px] text-gray-400">Copy this string fingerprint code and paste it on another device to restore this active scorecard:</p>
+                <textarea id="sync-export-textarea" readonly rows="3" class="w-full bg-black/60 border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500" onclick="this.select()"></textarea>
+                <button onclick="copyGeneratedSyncCodeStringToClipboard()" class="w-full bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold py-2 rounded-xl text-xs uppercase tracking-wider transition">
+                    📋 Copy Code to Clipboard
+                </button>
+            </div>
+
+            <div class="pt-4 border-t border-white/10 space-y-2">
+                <label class="block text-xs font-bold text-emerald-400 uppercase">📥 Import Match Sync Code From Different Device</label>
+                <p class="text-[11px] text-gray-400">Paste the generated match string code snippet below to instantly populate this phone's workspace:</p>
+                <textarea id="sync-import-textarea" rows="3" placeholder="Paste string synchronization string token code block here..." class="w-full bg-black/60 border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-emerald-500"></textarea>
+                <button onclick="processIncomingCrossDeviceMatchString()" class="w-full bg-gradient-to-r from-green-500 to-emerald-600 text-slate-950 font-black py-2.5 rounded-xl text-xs uppercase tracking-widest transition">
+                    ⚡ RUN IMPORT SNAPSHOT CONVERSION
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="friends-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[9999] hidden no-print px-4">
+        <div class="glass-panel p-4 sm:p-6 rounded-3xl max-w-lg w-full max-h-[85vh] border-t-4 border-t-fuchsia-500 shadow-2xl flex flex-col">
+            <div class="flex justify-between items-center mb-4 border-b border-white/10 pb-2">
+                <h3 class="text-xl font-black sporty-font text-fuchsia-400">👥 Global Coach Network</h3>
+                <button onclick="closeFriendsModal()" class="text-gray-400 hover:text-white font-bold text-xl">✕</button>
+            </div>
+            <div class="mb-4">
+                <p class="text-xs text-gray-300 font-bold mb-1">Your Shareable UID Code:</p>
+                <div class="flex gap-2">
+                    <input type="text" id="my-uid-display" readonly class="w-full bg-black/60 border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-fuchsia-300 text-center focus:outline-none">
+                    <button onclick="copyMyUID()" class="bg-fuchsia-600 hover:bg-fuchsia-500 px-4 rounded-xl text-xs font-bold transition text-white">Copy</button>
+                </div>
+            </div>
+            <div class="space-y-2 mb-4">
+                <label class="block text-xs font-bold text-gray-300 uppercase">Find Friend (UID, Username, or Nickname)</label>
+                <div class="flex gap-2">
+                    <input type="text" id="friend-search-input" placeholder="Search users..." class="flex-1 bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-fuchsia-500 text-sm">
+                    <button onclick="searchFriend()" class="bg-gradient-to-r from-fuchsia-600 to-purple-600 px-4 py-2 rounded-xl font-bold text-white shadow-lg shadow-fuchsia-500/30 transition">Search</button>
+                </div>
+            </div>
+            <div id="friend-search-results" class="mb-4 hidden border border-white/10 bg-black/40 p-3 rounded-xl max-h-40 overflow-y-auto space-y-2"></div>
+            
+            <div class="flex justify-between items-center mt-2 border-t border-white/10 pt-4 mb-3">
+                <h4 class="text-sm font-bold text-gray-400 uppercase tracking-widest">Your Followed Network</h4>
+                <button onclick="openCreateGroupModal()" class="bg-indigo-600 hover:bg-indigo-500 px-3 py-1 rounded text-xs font-bold transition">➕ Create Group</button>
+            </div>
+            
+            <div id="groups-list" class="space-y-2 mb-3"></div>
+
+            <div class="flex-1 overflow-y-auto pr-2 mb-2">
+                <div id="friends-list" class="space-y-2">
+                    <div class="text-center text-xs text-gray-500 py-4">No friends added yet.</div>
+                </div>
+            </div>
+            
+            <div class="mt-2 border-t border-white/10 pt-3">
+                <h4 class="text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">Permanent Follow History</h4>
+                <div id="follow-history-list" class="flex overflow-x-auto gap-2 pb-2">
+                    <div class="text-[10px] text-gray-600 italic px-2">Loading historical follows...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="create-group-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center z-[10000] hidden no-print p-4">
+        <div class="glass-panel p-6 rounded-3xl max-w-sm w-full border-t-4 border-t-indigo-500 shadow-2xl flex flex-col max-h-[80vh]">
+            <div class="flex justify-between items-center mb-4 border-b border-white/10 pb-2">
+                <h3 class="text-lg font-black sporty-font text-indigo-400">🆕 Create Group Channel</h3>
+                <button onclick="closeCreateGroupModal()" class="text-gray-400 hover:text-white font-bold text-xl">✕</button>
+            </div>
+            <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Group Name</label>
+            <input type="text" id="new-group-name" placeholder="e.g. Elite Coaches League" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-white mb-4 focus:outline-none focus:border-indigo-500">
+            
+            <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Group Picture (Optional)</label>
+            <input type="file" id="group-pic-upload" accept="image/*" onchange="handleGroupPicUpload(event)" class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-indigo-500 text-sm mb-2">
+            <img id="group-pic-preview" src="" class="w-16 h-16 rounded-full hidden border-2 border-indigo-500 object-cover mx-auto mb-2">
+            <div id="group-upload-loading-text" class="text-[10px] text-indigo-400 font-bold text-center mb-4 hidden animate-pulse">Uploading to Cloudinary...</div>
+
+            <label class="block text-xs font-bold text-gray-300 uppercase mb-2 mt-2 border-t border-white/10 pt-2">Select Friends to Add</label>
+            <div id="group-friends-checkboxes" class="flex-1 overflow-y-auto space-y-2 mb-4 pr-2 bg-black/30 p-2 rounded-xl border border-white/5">
+                <div class="text-xs text-gray-500 text-center py-2">Loading friends...</div>
+            </div>
+            
+            <button onclick="confirmCreateGroup()" class="w-full bg-indigo-600 hover:bg-indigo-500 font-bold py-3 rounded-xl text-white shadow-lg transition">Create Coalition</button>
+        </div>
+    </div>
+
+    <div id="dm-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[10000] hidden no-print">
+        <div class="glass-panel p-4 rounded-t-3xl sm:rounded-3xl max-w-md w-full h-[70vh] sm:h-[500px] border-t-4 border-t-purple-500 shadow-2xl flex flex-col">
+            <div class="flex justify-between items-center mb-4 border-b border-white/10 pb-2">
+                <h3 class="text-xl font-black sporty-font text-purple-400" id="dm-title">💬 Private Chat</h3>
+                <button onclick="closeDM()" class="text-gray-400 hover:text-white font-bold text-xl">✕</button>
+            </div>
+            <div id="dm-messages-container" class="flex-1 overflow-y-auto space-y-3 pr-2 flex flex-col mb-4">
+                </div>
+            <div class="mt-auto flex gap-2">
+                <input type="text" id="dm-msg-input" placeholder="Secure private message..." class="flex-1 bg-black/50 border border-white/10 rounded-xl px-4 py-2 text-white text-sm focus:outline-none focus:border-purple-500">
+                <button onclick="sendDM()" class="bg-purple-600 hover:bg-purple-500 px-4 py-2 rounded-xl font-bold text-white shadow-lg transition">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="group-chat-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[10000] hidden no-print">
+        <div class="glass-panel p-4 rounded-t-3xl sm:rounded-3xl max-w-md w-full h-[70vh] sm:h-[500px] border-t-4 border-t-indigo-500 shadow-2xl flex flex-col">
+            <div class="flex justify-between items-center mb-4 border-b border-white/10 pb-2">
+                <h3 class="text-xl font-black sporty-font text-indigo-400 flex items-center" id="group-chat-title">👥 Group Chat</h3>
+                <button onclick="closeGroupChat()" class="text-gray-400 hover:text-white font-bold text-xl">✕</button>
+            </div>
+            <div id="group-messages-container" class="flex-1 overflow-y-auto space-y-3 pr-2 flex flex-col mb-4"></div>
+            <div class="mt-auto flex gap-2">
+                <input type="text" id="group-msg-input" placeholder="Message group..." class="flex-1 bg-black/50 border border-white/10 rounded-xl px-4 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+                <button onclick="sendGroupMsg()" class="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-xl font-bold text-white shadow-lg transition">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="player-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[9999] hidden no-print px-4">
+        <div class="glass-panel p-6 sm:p-8 rounded-3xl max-w-sm w-full border-t-4 border-t-green-500 shadow-2xl">
+            <h3 class="text-xl sm:text-2xl font-black mb-2 sporty-font tracking-wide" id="modal-title">Log Event</h3>
+            <p class="text-[10px] sm:text-xs text-gray-400 mb-6 font-bold tracking-widest uppercase">Assign this event parameters to a squad player:</p>
+            
+            <select id="modal-player-select" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-white appearance-none mb-8 focus:outline-none focus:border-green-500 text-sm sm:text-base"></select>
+            
+            <div class="flex gap-4">
+                <button onclick="closePlayerModal()" class="flex-1 bg-white/5 hover:bg-white/10 border border-white/10 py-3 rounded-xl font-bold uppercase text-[10px] sm:text-xs tracking-widest transition">Cancel</button>
+                <button onclick="confirmEvent()" class="flex-1 bg-green-500 hover:bg-green-400 text-black py-3 rounded-xl font-bold uppercase text-[10px] sm:text-xs tracking-widest transition shadow-lg shadow-green-500/20">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="awards-modal" class="fixed inset-0 bg-black/95 backdrop-blur-md flex items-center justify-center z-[9999] hidden no-print px-4">
+        <div class="glass-panel p-5 sm:p-8 rounded-3xl max-w-lg w-full border-t-4 border-t-purple-500 shadow-2xl overflow-y-auto max-h-[90vh]">
+            <h3 class="text-2xl sm:text-3xl font-black mb-2 sporty-font text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400">🏆 Full Time Verification</h3>
+            <p class="text-xs sm:text-sm text-gray-400 mb-6">Finalize individual performance honors for the analytics report matrix.</p>
+            
+            <div class="space-y-4 mb-8">
+                <div>
+                    <label class="block text-[10px] sm:text-xs font-bold text-gray-300 uppercase mb-1">🌟 Man of the Match (Today)</label>
+                    <input type="text" id="award-motm" placeholder="Enter standout player's name" class="w-full bg-black/40 border border-white/10 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-purple-500 text-sm">
+                </div>
+                <div>
+                    <label class="block text-[10px] sm:text-xs font-bold text-gray-300 uppercase mb-1">⚽ Golden Boot (Top Goal Scorer)</label>
+                    <input type="text" id="award-scorer" placeholder="e.g. Vikram (3 Goals)" class="w-full bg-black/40 border border-white/10 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-purple-500 text-sm">
+                </div>
+                <div>
+                    <label class="block text-[10px] sm:text-xs font-bold text-gray-300 uppercase mb-1">🧤 Golden Glove (Best Goalkeeper / Saves)</label>
+                    <input type="text" id="award-gk" placeholder="e.g. Rahul (7 Crucial Saves)" class="w-full bg-black/40 border border-white/10 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-purple-500 text-sm">
+                </div>
+                <div>
+                    <label class="block text-[10px] sm:text-xs font-bold text-gray-300 uppercase mb-1">🏆 Player of the Tournament</label>
+                    <input type="text" id="award-pot" placeholder="Enter overall tournament MVP" class="w-full bg-black/40 border border-white/10 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-purple-500 text-sm">
+                </div>
+            </div>
+            
+            <div class="flex gap-4">
+                <button onclick="closeAwardsModal()" class="flex-1 bg-white/5 py-3 rounded-xl font-bold text-[10px] sm:text-xs uppercase">Go Back</button>
+                <button onclick="saveAwardsAndEnd()" class="flex-1 bg-gradient-to-r from-purple-600 to-pink-600 text-white py-3 rounded-xl font-bold text-[10px] sm:text-xs uppercase shadow-lg shadow-purple-500/40">Lock Report</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="chat-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center z-[9999] hidden no-print">
+        <div class="glass-panel p-4 rounded-t-3xl sm:rounded-3xl max-w-md w-full h-[80vh] sm:h-[500px] border-t-4 border-t-blue-500 shadow-2xl flex flex-col">
+            <div class="flex justify-between items-center mb-4 border-b border-white/10 pb-2">
+                <h3 class="text-xl font-black sporty-font text-blue-400">💬 Live Chatroom Classroom</h3>
+                <button onclick="closeChat()" class="text-gray-400 hover:text-white font-bold text-xl">✕</button>
+            </div>
+            <div id="chat-messages-container" class="flex-1 overflow-y-auto space-y-3 pr-2 flex flex-col">
+                <div class="text-center text-xs text-gray-500 mb-2">Connecting to Realtime Cloud Relay Hub...</div>
+            </div>
+            <div class="mt-4 flex gap-2">
+                <input type="text" id="chat-msg-input" placeholder="Type a message..." class="flex-1 bg-black/50 border border-white/10 rounded-xl px-4 py-2 text-white text-sm sm:text-base focus:outline-none focus:border-blue-500">
+                <button onclick="sendLiveFirebaseChatMessage()" class="bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-xl font-bold text-white transition shadow-lg shadow-blue-500/50">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="history-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[9999] hidden no-print px-4">
+        <div class="glass-panel p-4 sm:p-6 rounded-3xl max-w-2xl w-full max-h-[85vh] border-t-4 border-t-amber-500 shadow-2xl flex flex-col">
+            <div class="flex justify-between items-center mb-4 border-b border-white/10 pb-2">
+                <h3 class="text-xl font-black sporty-font text-amber-400">📜 Permanent Cloud Match History</h3>
+                <button onclick="closeHistory()" class="text-gray-400 hover:text-white font-bold text-xl">✕</button>
+            </div>
+            <div id="history-list" class="flex-1 overflow-y-auto space-y-3 pr-2">
+                <div class="text-center text-gray-500 mt-4">Loading permanent cloud records...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+         // PERMANENT FRIENDS + GROUPS BACKUP
+function savePermanentSocialBackup() {
+    try {
+        if (!currentUserProfile || !currentUserProfile.uid) return;
+
+        const socialBackup = {
+            friends: window.cachedFriendsData || {},
+            groups: window.cachedGroupsData || {},
+            followHistory: window.cachedFollowHistory || {},
+            updatedAt: Date.now()
+        };
+
+        localStorage.setItem(
+            `goalkeeperPro_socialBackup_${currentUserProfile.uid}`,
+            JSON.stringify(socialBackup)
+        );
+    } catch (err) {
+        console.log("Backup save error:", err);
+    }
+}
+
+function loadPermanentSocialBackup() {
+    try {
+        if (!currentUserProfile || !currentUserProfile.uid) return null;
+
+        const raw = localStorage.getItem(
+            `goalkeeperPro_socialBackup_${currentUserProfile.uid}`
+        );
+
+        return raw ? JSON.parse(raw) : null;
+    } catch (err) {
+        console.log("Backup load error:", err);
+        return null;
+    }
+}
+        /* ==========================================
+           CLOUDINARY CONFIGURATION CREDENTIALS
+           ========================================== */
+        const CLOUDINARY_CLOUD_NAME = "dzgavay5r"; // Replace with your cloud name
+        const CLOUDINARY_UPLOAD_PRESET = "footbal_upload"; // Replace with your unsigned preset name
+
+        /* ==========================================
+           FIREBASE INITIALIZATION TEMPLATE 
+           ========================================== */
+        const firebaseConfig = {
+            apiKey: "AIzaSyBpxPgifvn_TH2TogdpzdxwOg1FOB9_LNA",
+            authDomain: "goalkeeper-pro-849.firebaseapp.com",
+            databaseURL: "https://goalkeeper-pro-849-default-rtdb.firebaseio.com",
+            projectId: "goalkeeper-pro-849",
+            storageBucket: "goalkeeper-pro-849.firebasestorage.app",
+            messagingSenderId: "1014718646138",
+            appId: "1:1014718646138:web:0c6d9d8987bd8d119bf8c3",
+            measurementId: "G-1LJEWQSXP1"
+        };
+        
+        let dbRef = null;
+        let storageRef = null;
+        let authRef = null;
+        let googleProvider = null;
+        let isFirebaseActive = false;
+        
+        // Listeners References
+        let friendsListenerRef = null;
+        let followHistoryListenerRef = null;
+        let groupsListenerRef = null;
+
+        // User Profile Management Object
+        let currentUserProfile = {
+            name: "",
+            nickname: "", // Added Nickname
+            email: "",
+            phone: "",
+            bio: "",
+            pic: null,
+            avatar: "👨‍💼",
+            uid: null
+        };
+
+        if(firebaseConfig.apiKey !== "YOUR_API_KEY") {
+            firebase.initializeApp(firebaseConfig);
+            if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/firebase-messaging-sw.js')
+        .then(() => {
+            console.log("Service Worker Registered");
+        })
+        .catch(err => {
+            console.log("Service Worker Error:", err);
+        });
+}
+    Notification.requestPermission().then(permission => {
+    console.log("Notification Permission:", permission);
+});
+   const messaging = firebase.messaging();
+
+messaging.getToken({
+    vapidKey: "BHrejTLxG13eaAV8b7ucS0QyWXX6CtC3IOJ_cgiZTHK6LFW-4ttMWCyQDVd98tfUgvACoCeXTQ_yuTyOBTKCwME"
+})
+.then((token) => {
+    console.log(token);
+});
+            dbRef = firebase.database().ref("match_classroom_chat");
+            storageRef = firebase.storage().ref();
+            authRef = firebase.auth();
+            googleProvider = new firebase.auth.GoogleAuthProvider();
+            
+            isFirebaseActive = true;
+            listenForFirebaseChats();
+            setupAuthStateListener();
+        } else {
+            // Mock Fallback timeout for when config is just a placeholder
+            setTimeout(() => {
+                document.getElementById('auth-view').classList.remove('hidden');
+            }, 4500); 
+        }
+
+        function setupAuthStateListener() {
+            authRef.onAuthStateChanged((user) => {
+                if (user) {
+                    // User is signed in.
+                    currentUserProfile.uid = user.uid;
+                    document.getElementById('auth-view').classList.add('hidden');
+                    document.getElementById('profile-view').classList.remove('hidden');
+                    
+                    // Pre-fill fields if available
+                    document.getElementById('coach-name').value = user.displayName || "";
+                    document.getElementById('coach-email').value = user.email || "";
+                    document.getElementById('my-uid-display').value = user.uid;
+
+                    // Pull existing data from Realtime Database if any
+                    if(isFirebaseActive) {
+                        firebase.database().ref(`users/${user.uid}`).once('value').then(snap => {
+                            if(snap.exists()) {
+                                let d = snap.val();
+                                currentUserProfile = {...currentUserProfile, ...d}; // Update local state completely
+                                document.getElementById('coach-phone').value = d.phone || "";
+                                document.getElementById('coach-bio').value = d.bio || "";
+                                document.getElementById('coach-nickname').value = d.nickname || "";
+                                document.getElementById('coach-name').value = d.name || user.displayName || "";
+                                if(d.pic) {
+                                    customProfilePicUrl = d.pic;
+                                    document.getElementById('custom-pic-preview').src = d.pic;
+                                    document.getElementById('custom-pic-preview').classList.remove('hidden');
+                                }
+                                updateNavProfileButton(); // Update circular UI
+                            }
+                        });
+                        
+                        // NEW FEATURE: Initialize cross-device video sync listener
+                        listenForSyncedVideos();
+                    }
+                } else {
+                    // User is signed out. STRICT MANDATORY LOGIN ENFORCEMENT
+                    setTimeout(() => {
+                        document.getElementById('auth-view').classList.remove('hidden');
+                        document.getElementById('profile-view').classList.add('hidden');
+                        document.getElementById('main-nav').classList.add('hidden');
+                        document.getElementById('setup-view').classList.add('hidden');
+                        document.getElementById('dashboard-view').classList.add('hidden');
+                    }, 4500); 
+                }
+            });
+        }
+
+        function signInWithGoogle() {
+            if (!isFirebaseActive) {
+                alert("Cannot connect to Auth. Offline Demo Mode triggered.");
+                currentUserProfile.uid = "demo_offline_uid";
+                document.getElementById('auth-view').classList.add('hidden');
+                document.getElementById('profile-view').classList.remove('hidden');
+                updateNavProfileButton();
+                return;
+            }
+            
+            authRef.signInWithPopup(googleProvider).catch((error) => {
+                alert("Login Failed: " + error.message + "\n\nPlease ensure Google Auth is enabled in your Firebase Console.");
+            });
+        }
+
+        function selectAvatar(emoji, btnElement) {
+            currentUserProfile.avatar = emoji;
+            // Reset styles on all buttons
+            document.querySelectorAll('.avatar-btn').forEach(b => {
+                b.classList.remove('border-cyan-500', 'bg-cyan-500/20');
+                b.classList.add('border-white/10', 'bg-white/5');
+            });
+            // Apply selected style
+            btnElement.classList.remove('border-white/10', 'bg-white/5');
+            btnElement.classList.add('border-cyan-500', 'bg-cyan-500/20');
+        }
+
+        // ==========================================
+        // NEW CLOUDINARY IMAGE UPLOAD LOGIC
+        // ==========================================
+        let customProfilePicUrl = null;
+        async function handleProfilePicUpload(event, previewId) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // NEW CLOUDINARY UPLOAD LOGIC
+            const loadingText = document.getElementById('upload-loading-text');
+            if(loadingText) loadingText.classList.remove('hidden');
+
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+
+            try {
+                const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await res.json();
+                
+                if (data.secure_url) {
+                    customProfilePicUrl = data.secure_url;
+                    currentUserProfile.pic = customProfilePicUrl; // save to state immediately
+                    
+                    const preview = document.getElementById(previewId);
+                    if(preview) {
+                        preview.src = customProfilePicUrl;
+                        preview.classList.remove('hidden');
+                    }
+                    if(loadingText) loadingText.classList.add('hidden');
+                    updateNavProfileButton(); // Update top nav immediately
+                } else {
+                    throw new Error(data.error?.message || "Unknown Cloudinary Error");
+                }
+            } catch(err) {
+                if(loadingText) loadingText.classList.add('hidden');
+                alert("Cloudinary image upload failed. Check your Cloud Name and Unsigned Preset setup. Details: " + err.message);
+                
+                // Fallback for visual testing if Cloudinary fails
+                customProfilePicUrl = URL.createObjectURL(file);
+                document.getElementById(previewId).src = customProfilePicUrl;
+                document.getElementById(previewId).classList.remove('hidden');
+            }
+        }
+
+        // ==========================================
+        // NEW NAVIGATION PROFILE MODAL LOGIC
+        // ==========================================
+        function updateNavProfileButton() {
+            const btn = document.getElementById('circular-profile-btn');
+            if(!btn) return;
+            if(currentUserProfile.pic && currentUserProfile.pic.length > 10) {
+                btn.innerHTML = `<img src="${currentUserProfile.pic}" class="w-full h-full object-cover rounded-full">`;
+            } else {
+                btn.innerHTML = `<span class="text-xl">${currentUserProfile.avatar || "👤"}</span>`;
+            }
+        }
+
+        function openNavProfileModal() {
+            document.getElementById('edit-coach-email').value = currentUserProfile.email || "";
+            document.getElementById('edit-coach-phone').value = currentUserProfile.phone || "";
+            document.getElementById('edit-coach-name').value = currentUserProfile.name || "";
+            document.getElementById('edit-coach-nickname').value = currentUserProfile.nickname || "";
+            document.getElementById('edit-coach-bio').value = currentUserProfile.bio || "";
+            
+            if(currentUserProfile.pic) {
+                document.getElementById('edit-pic-preview').src = currentUserProfile.pic;
+                document.getElementById('edit-pic-preview').classList.remove('hidden');
+            }
+            document.getElementById('nav-profile-modal').classList.remove('hidden');
+        }
+
+        function closeNavProfileModal() {
+            document.getElementById('nav-profile-modal').classList.add('hidden');
+        }
+
+        function saveEditedProfile() {
+            const nameInput = document.getElementById('edit-coach-name').value.trim();
+            const phoneInput = document.getElementById('edit-coach-phone').value.trim();
+            const bioInput = document.getElementById('edit-coach-bio').value.trim();
+            const nicknameInput = document.getElementById('edit-coach-nickname').value.trim();
+
+            if(!phoneInput) { alert("Phone Number is mandatory!"); return; }
+
+            currentUserProfile.name = nameInput;
+            currentUserProfile.nickname = nicknameInput;
+            currentUserProfile.phone = phoneInput;
+            currentUserProfile.bio = bioInput;
+            if(customProfilePicUrl) { currentUserProfile.pic = customProfilePicUrl; }
+
+            if(isFirebaseActive && currentUserProfile.uid) {
+                firebase.database().ref(`users/${currentUserProfile.uid}`).update({
+                    name: currentUserProfile.name,
+                    nickname: currentUserProfile.nickname,
+                    phone: currentUserProfile.phone,
+                    bio: currentUserProfile.bio,
+                    pic: currentUserProfile.pic,
+                    avatar: currentUserProfile.avatar
+                }).then(() => {
+                    updateNavProfileButton();
+                    closeNavProfileModal();
+                    alert("Profile updated and synced successfully!");
+                });
+            } else {
+                updateNavProfileButton();
+                closeNavProfileModal();
+            }
+        }
+
+        function saveProfile() {
+            const nameInput = document.getElementById('coach-name').value.trim();
+            const nicknameInput = document.getElementById('coach-nickname').value.trim();
+            const phoneInput = document.getElementById('coach-phone').value.trim();
+            const emailInput = document.getElementById('coach-email').value.trim();
+            const bioInput = document.getElementById('coach-bio').value.trim();
+
+            if(!nameInput) { alert("Please provide a Display Name to continue."); return; }
+            if(!phoneInput) { alert("Phone Number is mandatory!"); return; }
+            if(!emailInput) { alert("Gmail Address is mandatory!"); return; }
+
+            currentUserProfile.name = nameInput;
+            currentUserProfile.nickname = nicknameInput;
+            currentUserProfile.phone = phoneInput;
+            currentUserProfile.email = emailInput;
+            currentUserProfile.bio = bioInput;
+            if(customProfilePicUrl) {
+                currentUserProfile.pic = customProfilePicUrl;
+            }
+
+            // Save to Firebase Realtime DB
+            if(isFirebaseActive && currentUserProfile.uid) {
+                firebase.database().ref(`users/${currentUserProfile.uid}`).update({
+                    name: currentUserProfile.name,
+                    nickname: currentUserProfile.nickname,
+                    phone: currentUserProfile.phone,
+                    email: currentUserProfile.email,
+                    bio: currentUserProfile.bio,
+                    pic: currentUserProfile.pic,
+                    avatar: currentUserProfile.avatar,
+                    uid: currentUserProfile.uid
+                });
+            }
+
+            updateNavProfileButton(); // Ensure the top nav is instantly updated
+
+            // Transition from Profile Setup to Main Engine App Setup
+            document.getElementById('profile-view').classList.add('hidden');
+            document.getElementById('setup-view').classList.remove('hidden');
+            document.getElementById('main-nav').classList.remove('hidden');
+            document.getElementById('floating-actions').classList.remove('hidden');
+        }
+
+        function logoutApp() {
+            if(isFirebaseActive && authRef) {
+                authRef.signOut().then(() => {
+                    location.reload();
+                });
+            } else {
+                location.reload();
+            }
+        }
+        // ---------------------------------
+
+        let state = {
+            homeTeam: "", awayTeam: "", homeCap: "", awayCap: "",
+            date: "", ground: "", referee: "", phase: "", surface: "", weather: "", duration: "30",
+            homePlayers: [], awayPlayers: [],
+            homeScore: 0, awayScore: 0,
+            possession: 50,
+            stats: {
+                homeSaves: 0, awaySaves: 0,
+                homeFouls: 0, awayFouls: 0,
+                homeCards: 0, awayCards: 0,
+                homeShots: 0, awayShots: 0,
+                homeCorners: 0, awayCorners: 0,
+                homeOffsides: 0, awayOffsides: 0,
+                homeFreeKicks: 0, awayFreeKicks: 0
+            },
+            playerStats: {}, 
+            events: [],
+            clock: { seconds: 0, interval: null, isRunning: false, half: 1 },
+            pendingEvent: { team: null, type: null } 
+        };
+
+        let audioCtxInstance = null;
+        let ambientCrowdNode = null;
+        let dynamicWeatherInterval = null;
+
+        setInterval(() => {
+            if (state.homeTeam !== "") {
+                saveMatchHistory();
+            }
+        }, 180000);
+
+        window.addEventListener('keydown', (e) => {
+            if (state.homeTeam === "") return; 
+            if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
+
+            if (e.code === 'Space') {
+                e.preventDefault();
+                if (state.clock.isRunning) { timerAction('pause'); } else { timerAction('start'); }
+            } else if (e.key.toLowerCase() === 'h') {
+                openPlayerModal('home', 'GOAL');
+            } else if (e.key.toLowerCase() === 'a') {
+                openPlayerModal('away', 'GOAL');
+            }
+        });
+
+        function startApp() {
+            state.homeTeam = document.getElementById('setup-home-team').value || "Home Team";
+            state.homeCap = document.getElementById('setup-home-cap').value || "N/A";
+            state.awayTeam = document.getElementById('setup-away-team').value || "Away Team";
+            state.awayCap = document.getElementById('setup-away-cap').value || "N/A";
+            
+            const rawDate = document.getElementById('setup-date').value;
+            state.date = rawDate ? new Date(rawDate).toLocaleString() : new Date().toLocaleString();
+            state.ground = document.getElementById('setup-ground').value || "TBA";
+            state.referee = document.getElementById('setup-ref').value || "TBA";
+            state.phase = document.getElementById('setup-phase').value || "Friendly";
+            state.surface = document.getElementById('setup-surface').value || "Natural Grass";
+            state.weather = document.getElementById('setup-weather').value || "Clear";
+            state.duration = document.getElementById('setup-duration').value || "30";
+
+            state.homePlayers = document.getElementById('setup-home-players').value.split('\n').filter(p => p.trim() !== "");
+            state.awayPlayers = document.getElementById('setup-away-players').value.split('\n').filter(p => p.trim() !== "");
+            
+            if(state.homePlayers.length === 0) state.homePlayers = ["Home Player 1", "Home Player 2"];
+            if(state.awayPlayers.length === 0) state.awayPlayers = ["Away Player 1", "Away Player 2"];
+
+            document.getElementById('dash-home-name').innerText = state.homeTeam.toUpperCase();
+            document.getElementById('dash-away-name').innerText = state.awayTeam.toUpperCase();
+            
+            document.getElementById('print-date').innerText = state.date;
+            document.getElementById('print-venue').innerText = state.ground;
+            document.getElementById('print-referee').innerText = state.referee;
+            document.getElementById('print-phase').innerText = state.phase;
+            document.getElementById('print-home').innerText = state.homeTeam;
+            document.getElementById('print-home-cap-val').innerText = state.homeCap;
+            document.getElementById('print-away').innerText = state.awayTeam;
+            document.getElementById('print-away-cap-val').innerText = state.awayCap;
+            document.getElementById('print-surface-val').innerText = state.surface;
+            document.getElementById('print-weather-val').innerText = state.weather;
+
+            document.getElementById('setup-view').classList.add('opacity-0');
+            setTimeout(() => {
+                document.getElementById('setup-view').style.display = 'none';
+                const dashboard = document.getElementById('dashboard-view');
+                dashboard.classList.remove('hidden');
+                void dashboard.offsetWidth; 
+                dashboard.classList.remove('opacity-0');
+                initTacticalCanvas();
+                startWeatherParticleFx(state.weather);
+            }, 500);
+            
+            logToTimeline("SYSTEM", `Match Engine Configured (${state.surface} / ${state.weather}). Ready.`);
+        }
+
+        function timerAction(action) {
+            const display = document.getElementById('clock-display');
+            const status = document.getElementById('status-display');
+
+            if (action === 'start') {
+                if (!state.clock.isRunning) {
+                    state.clock.isRunning = true;
+                    state.clock.interval = setInterval(() => {
+                        state.clock.seconds++;
+                        display.innerText = formatTime(state.clock.seconds);
+                        if (state.clock.seconds % 43 === 0) runProceduralCommentarySim();
+                    }, 1000);
+                    logToTimeline("SYSTEM", "Match Clock Resumed.");
+                    triggerWhistle('sharp');
+                    generateCommentaryText("The referee checks his watch and gives a sharp blast on the whistle! Kickoff under way!");
+                }
+            } else if (action === 'pause') {
+                state.clock.isRunning = false;
+                clearInterval(state.clock.interval);
+                logToTimeline("SYSTEM", "Match Clock Paused.");
+                triggerWhistle('double');
+            } else if (action === 'half') {
+                state.clock.isRunning = false;
+                clearInterval(state.clock.interval);
+                state.clock.half = 2;
+                status.innerText = "2ND HALF";
+                logToTimeline("SYSTEM", "Half Time Intermission Interacted ⏱️", "⏱️", "text-blue-400");
+                triggerWhistle('longDouble');
+                generateCommentaryText("And that's the whistle for half-time! Players head to the lockers to look over the blueprints.");
+            } else if (action === 'reset') {
+                state.clock.isRunning = false;
+                clearInterval(state.clock.interval);
+                state.clock.seconds = 0;
+                state.clock.half = 1;
+                display.innerText = "00:00";
+                status.innerText = "1ST HALF";
+                logToTimeline("SYSTEM", "Match Clock Cleared & Re-indexed.");
+            }
+        }
+
+        function formatTime(totalSeconds) {
+            const m = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+            const s = String(totalSeconds % 60).padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function updatePossessionBar(val) {
+            state.possession = parseInt(val);
+            document.getElementById('possession-home-txt').innerText = state.possession;
+            document.getElementById('possession-away-txt').innerText = 100 - state.possession;
+        }
+        function adjustPossession(offset) {
+            let slider = document.getElementById('possession-slider');
+            let target = parseInt(slider.value) + offset;
+            if(target >= 10 && target <= 90) {
+                slider.value = target;
+                updatePossessionBar(target);
+            }
+        }
+
+        function triggerWhistle(pattern = 'sharp') {
+            try {
+                let context = audioCtxInstance || new (window.AudioContext || window.webkitAudioContext)();
+                if (!audioCtxInstance) audioCtxInstance = context;
+                
+                let now = context.currentTime;
+
+                let playBlast = (startTime, duration, pitchStart, pitchEnd) => {
+                    let osc = context.createOscillator();
+                    let gain = context.createGain();
+                    let bandpass = context.createBiquadFilter();
+                    
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(pitchStart, startTime); 
+                    osc.frequency.exponentialRampToValueAtTime(pitchEnd, startTime + (duration * 0.3));
+                    
+                    bandpass.type = 'bandpass';
+                    bandpass.frequency.setValueAtTime(pitchStart, startTime);
+                    
+                    gain.gain.setValueAtTime(0.001, startTime);
+                    gain.gain.linearRampToValueAtTime(0.35, startTime + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+                    
+                    osc.connect(bandpass);
+                    bandpass.connect(gain);
+                    gain.connect(context.destination);
+                    
+                    osc.start(startTime);
+                    osc.stop(startTime + duration);
+                };
+
+                if (pattern === 'sharp') {
+                    playBlast(now, 0.28, 900, 1350);
+                } else if (pattern === 'double') {
+                    playBlast(now, 0.15, 950, 1300);
+                    playBlast(now + 0.2, 0.15, 950, 1300);
+                } else if (pattern === 'longDouble') {
+                    playBlast(now, 0.45, 880, 1200);
+                    playBlast(now + 0.55, 0.5, 850, 1150);
+                } else if (pattern === 'tripleConclude') {
+                    playBlast(now, 0.2, 900, 1300);
+                    playBlast(now + 0.28, 0.2, 900, 1300);
+                    playBlast(now + 0.55, 0.75, 850, 1400);
+                } else {
+                    playBlast(now, 0.4, 850, 1200);
+                }
+            } catch(e) {
+                console.log("Audio block context security restriction active.", e);
+            }
+        }
+
+        function toggleStadiumTVMode() {
+            document.body.classList.toggle('tv-stadium-mode');
+            if(document.body.classList.contains('tv-stadium-mode')) {
+                alert("Smart TV Scoreboard View Triggered. Press the TV Mode button again to exit.");
+            }
+        }
+
+        function openPlayerModal(team, type) {
+            if (!state.clock.isRunning && state.clock.seconds === 0) {
+                alert("Please start the match clock before tracking events parameters!");
+                return;
+            }
+            state.pendingEvent = { team, type };
+            document.getElementById('modal-title').innerText = `${type} DISPATCH`;
+            
+            const select = document.getElementById('modal-player-select');
+            select.innerHTML = ""; 
+            
+            const players = team === 'home' ? state.homePlayers : state.awayPlayers;
+            players.forEach(p => { select.appendChild(new Option(p, p)); });
+            select.appendChild(new Option("Unknown / Staff / Team Official", "Unassigned"));
+
+            document.getElementById('player-modal').classList.remove('hidden');
+        }
+
+        function closePlayerModal() {
+            document.getElementById('player-modal').classList.add('hidden');
+        }
+
+        function confirmEvent() {
+            let player = document.getElementById('modal-player-select').value;
+            const { team, type } = state.pendingEvent;
+
+            if (player !== "Unassigned") {
+                if (!state.playerStats[player]) state.playerStats[player] = { goals: 0, assists: 0, saves: 0, fouls: 0, cards: 0 };
+                if (type === 'GOAL' || type === 'PEN. GOAL') state.playerStats[player].goals++;
+                if (type === 'ASSIST') state.playerStats[player].assists++;
+                if (type === 'GK SAVE') state.playerStats[player].saves++;
+                if (type === 'FOUL' || type === 'HAND') state.playerStats[player].fouls++;
+                if (type === 'YELLOW' || type === 'RED') state.playerStats[player].cards++;
+            }
+
+            let customSubMessage = null;
+            if (type === 'SUB' && player !== "Unassigned") {
+                let subIn = prompt(`Who is subbing IN for ${player}?`);
+                if (subIn && subIn.trim() !== "") {
+                    let roster = team === 'home' ? state.homePlayers : state.awayPlayers;
+                    let idx = roster.indexOf(player);
+                    if (idx !== -1) roster[idx] = subIn.trim();
+                    else roster.push(subIn.trim());
+                    
+                    if (!state.playerStats[subIn.trim()]) state.playerStats[subIn.trim()] = { goals: 0, assists: 0, saves: 0, fouls: 0, cards: 0 };
+                    customSubMessage = `<strong>${subIn.trim()}</strong> IN / <strong>${player}</strong> OUT`;
+                }
+            }
+            
+            if (type === 'GOAL' || type === 'PEN. GOAL') {
+                if (team === 'home') {
+                    state.homeScore++;
+                    document.getElementById('dash-home-score').innerText = state.homeScore;
+                } else {
+                    state.awayScore++;
+                    document.getElementById('dash-away-score').innerText = state.awayScore;
+                }
+                triggerCrowdBlast('cheer');
+            }
+
+            if (type === 'GK SAVE') {
+                if (team === 'home') {
+                    state.stats.homeSaves++;
+                    document.getElementById('stat-home-saves').innerText = state.stats.homeSaves;
+                } else {
+                    state.stats.awaySaves++;
+                    document.getElementById('stat-away-saves').innerText = state.stats.awaySaves;
+                }
+            } else if (type === 'FOUL' || type === 'HAND') {
+                if (team === 'home') {
+                    state.stats.homeFouls++;
+                    document.getElementById('stat-home-fouls').innerText = state.stats.homeFouls;
+                } else {
+                    state.stats.awayFouls++;
+                    document.getElementById('stat-away-fouls').innerText = state.stats.awayFouls;
+                }
+            } else if (type === 'YELLOW' || type === 'RED') {
+                if (team === 'home') {
+                    state.stats.homeCards++;
+                    document.getElementById('stat-home-cards').innerText = state.stats.homeCards;
+                } else {
+                    state.stats.awayCards++;
+                    document.getElementById('stat-away-cards').innerText = state.stats.awayCards;
+                }
+            } else if (type === 'SHOT ON TARGET') {
+                if (team === 'home') {
+                    state.stats.homeShots++;
+                    document.getElementById('stat-home-shots').innerText = state.stats.homeShots;
+                } else {
+                    state.stats.awayShots++;
+                    document.getElementById('stat-away-shots').innerText = state.stats.awayShots;
+                }
+            } else if (type === 'CORNER KICK') {
+                if (team === 'home') {
+                    state.stats.homeCorners++;
+                    document.getElementById('stat-home-corners').innerText = state.stats.homeCorners;
+                } else {
+                    state.stats.awayCorners++;
+                    document.getElementById('stat-away-corners').innerText = state.stats.awayCorners;
+                }
+            } else if (type === 'OFFSIDE') {
+                if (team === 'home') {
+                    state.stats.homeOffsides++;
+                    document.getElementById('stat-home-offsides').innerText = state.stats.homeOffsides;
+                } else {
+                    state.stats.awayOffsides++;
+                    document.getElementById('stat-away-offsides').innerText = state.stats.awayOffsides;
+                }
+            } else if (type === 'FREE KICK') {
+                if (team === 'home') {
+                    state.stats.homeFreeKicks++;
+                    document.getElementById('stat-home-fk').innerText = state.stats.homeFreeKicks;
+                } else {
+                    state.stats.awayFreeKicks++;
+                    document.getElementById('stat-away-fk').innerText = state.stats.awayFreeKicks;
+                }
+            }
+
+            if (['FOUL', 'HAND', 'CORNER KICK', 'PEN. GOAL', 'FREE KICK'].includes(type)) {
+                triggerWhistle('sharp');
+                if (type === 'FOUL' || type === 'HAND') triggerCrowdBlast('boo');
+            }
+
+            let icon = 'ℹ️'; let color = 'text-gray-300';
+            switch(type) {
+                case 'GOAL': icon = '⚽'; color = 'text-green-400'; break;
+                case 'ASSIST': icon = '👟'; color = 'text-emerald-300'; break;
+                case 'SHOT ON TARGET': icon = '🎯'; color = 'text-blue-400'; break;
+                case 'CORNER KICK': icon = '🚩'; color = 'text-indigo-400'; break;
+                case 'OFFSIDE': icon = '🏁'; color = 'text-yellow-500'; break;
+                case 'PEN. GOAL': icon = '🎯'; color = 'text-teal-400'; break;
+                case 'GK SAVE': icon = '🧤'; color = 'text-emerald-400'; break;
+                case 'YELLOW': icon = '🟨'; color = 'text-amber-400'; break;
+                case 'RED': icon = '🟥'; color = 'text-red-400'; break;
+                case 'SUB': icon = '🔄'; color = 'text-purple-400'; break;
+                case 'FOUL': icon = '🛑'; color = 'text-orange-400'; break;
+                case 'HAND': icon = '✋'; color = 'text-orange-300'; break;
+                case 'OUTSIDE': icon = '🚩'; color = 'text-gray-400'; break;
+                case 'FREE KICK': icon = '📐'; color = 'text-yellow-300'; break;
+            }
+
+            const targetTeam = team === 'home' ? state.homeTeam : state.awayTeam;
+            let displayMessage = customSubMessage ? `${customSubMessage} (${targetTeam})` : `<strong>${player}</strong> (${targetTeam})`;
+            logToTimeline(type, displayMessage, icon, color);
+            
+            generateDynamicMatchCommentary(player, targetTeam, type);
+
+            saveMatchHistory(); 
+            if (typeof renderPlayerStats === 'function') renderPlayerStats();
+            closePlayerModal();
+        }
+
+        function logToTimeline(type, htmlMsg, icon, color) {
+            const tl = document.getElementById('timeline');
+            if (state.events.length === 0) tl.innerHTML = ""; 
+            
+            const min = Math.floor(state.clock.seconds / 60);
+            state.events.push({ time: min, type, msg: htmlMsg.replace(/<\/?[^>]+(>|$)/g, "") });
+            
+            const el = document.createElement('div');
+            el.className = "glass-card p-3 rounded-xl flex gap-3 items-start mb-2 border-l-2 border-l-gray-500 animate-pulse";
+            el.innerHTML = `
+                <span class="text-[10px] font-mono font-bold bg-black/20 text-gray-300 px-2 py-1 rounded mt-0.5">${String(min).padStart(2,'0')}'</span>
+                <div>
+                    <p class="font-bold ${color} text-sm flex items-center gap-1">${icon} ${type}</p>
+                    <p class="text-xs text-gray-400 mt-0.5">${htmlMsg}</p>
+                </div>
+            `;
+            tl.prepend(el);
+            setTimeout(() => el.classList.remove('animate-pulse'), 800);
+        }
+
+        function openAwardsModal() {
+            timerAction('pause');
+            document.getElementById('awards-modal').classList.remove('hidden');
+        }
+
+        function closeAwardsModal() {
+            document.getElementById('awards-modal').classList.add('hidden');
+        }
+
+        function saveAwardsAndEnd() {
+            document.getElementById('print-award-motm').innerText = document.getElementById('award-motm').value || 'Unassigned';
+            document.getElementById('print-award-scorer').innerText = document.getElementById('award-scorer').value || 'Unassigned';
+            document.getElementById('print-award-gk').innerText = document.getElementById('award-gk').value || 'Unassigned';
+            document.getElementById('print-award-pot').innerText = document.getElementById('award-pot').value || 'Unassigned';
+            
+            document.getElementById('print-awards-section').classList.remove('hidden');
+            document.getElementById('status-display').innerText = "FULL TIME";
+            
+            logToTimeline("SYSTEM", "Match Concluded. Metrics Vault Sealed.", "🏁", "text-purple-400");
+            closeAwardsModal();
+            saveMatchHistory();
+            triggerWhistle('tripleConclude');
+            generateCommentaryText("There goes the full-time whistle! The game comes to a definitive end. What an analytical masterclass!");
+            alert("Match matrix data compiled! Ready for premium colored dashboard printout generation.");
+        }
+
+        function saveMatchHistory() {
+            const payload = {
+                date: state.date, home: state.homeTeam, away: state.awayTeam,
+                score: `${state.homeScore} - ${state.awayScore}`,
+                stats: state.stats, events: state.events, possession: state.possession, playerStats: state.playerStats,
+                timestamp: Date.now()
+            };
+            // Retain local legacy save
+            localStorage.setItem('goalkeeperPro_activeData', JSON.stringify(payload));
+            
+            // NEW FEATURE: PERMANENT MATCH HISTORY
+            if (isFirebaseActive && currentUserProfile.uid) {
+                // Ensure duplicate writes aren't happening constantly unless necessary, but given engine design we will push updates to permanent storage if full time, or just keep rewriting to a unique active session ID
+                // To prevent infinite pushes, we use a single active ref per session, or append if it's a true history save
+                // We'll push an updated snapshot.
+                firebase.database().ref(`permanentMatchHistory/${currentUserProfile.uid}`).push(payload);
+            }
+
+            const btn = document.getElementById('btn-save');
+            if (btn) {
+                const original = btn.innerText; btn.innerText = "✅ SAVED";
+                setTimeout(() => { btn.innerText = original; }, 1500);
+            }
+        }
+
+        function startNewMatch() {
+            if(confirm("Initialize clean workspace? Unsaved pipeline data configurations will flush.")) {
+                location.reload(); 
+            }
+        }
+
+        function exportToCSV() {
+            if (state.events.length === 0) {
+                alert("No logged match events timeline data available to map into CSV format.");
+                return;
+            }
+            let csvRows = [["Timeline Minute", "Event Engine Type", "Log Description"]];
+            state.events.forEach(ev => {
+                csvRows.push([`"${ev.time} mins"`, `"${ev.type}"`, `"${ev.msg}"`]);
+            });
+            
+            let csvContent = "data:text/csv;charset=utf-8," + csvRows.map(e => e.join(",")).join("\n");
+            let encodedUri = encodeURI(csvContent);
+            let link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `GKPro_MetricsExport_${Date.now()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        let canvasElement, canvasCtx, drawingActive = false;
+        function initTacticalCanvas() {
+            canvasElement = document.getElementById('tactical-canvas');
+            canvasCtx = canvasElement.getContext('2d');
+            resizeTacticalCanvas();
+            window.addEventListener('resize', resizeTacticalCanvas);
+
+            canvasElement.addEventListener('mousedown', startDraw);
+            canvasElement.addEventListener('mousemove', drawStroke);
+            canvasElement.addEventListener('mouseup', endDraw);
+            canvasElement.addEventListener('touchstart', (e) => { startDraw(e.touches[0]); });
+            canvasElement.addEventListener('touchmove', (e) => { e.preventDefault(); drawStroke(e.touches[0]); });
+            canvasElement.addEventListener('touchend', endDraw);
+        }
+        function resizeTacticalCanvas() {
+            if(!canvasElement) return;
+            canvasElement.width = canvasElement.offsetWidth;
+            canvasElement.height = canvasElement.offsetHeight;
+            clearTacticalCanvas();
+        }
+        function clearTacticalCanvas() {
+            if(!canvasCtx) return;
+            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            canvasCtx.strokeStyle = 'rgba(255,255,255,0.4)';
+            canvasCtx.lineWidth = 2;
+            canvasCtx.setLineDash([4, 4]);
+            canvasCtx.strokeRect(10, 10, canvasElement.width - 20, canvasElement.height - 20); 
+            canvasCtx.beginPath();
+            canvasCtx.moveTo(canvasElement.width / 2, 0); canvasCtx.lineTo(canvasElement.width / 2, canvasElement.height);
+            canvasCtx.stroke();
+        }
+        function startDraw(e) {
+            drawingActive = true;
+            canvasCtx.beginPath();
+            let rect = canvasElement.getBoundingClientRect();
+            canvasCtx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+            canvasCtx.strokeStyle = '#22c55e'; 
+            canvasCtx.lineWidth = 3;
+            canvasCtx.setLineDash([]);
+        }
+        function drawStroke(e) {
+            if (!drawingActive) return;
+            let rect = canvasElement.getBoundingClientRect();
+            canvasCtx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+            canvasCtx.stroke();
+        }
+        function endDraw() { drawingActive = false; }
+
+        function openChat() { document.getElementById('chat-modal').classList.remove('hidden'); }
+        function closeChat() { document.getElementById('chat-modal').classList.add('hidden'); }
+
+        // NEW FEATURE: PERMANENT MATCH HISTORY FETCH
+        function openHistory() {
+            const list = document.getElementById('history-list'); 
+            list.innerHTML = "<div class='text-center text-gray-500 mt-4'>Syncing permanent cloud records...</div>";
+            document.getElementById('history-modal').classList.remove('hidden');
+
+            if (isFirebaseActive && currentUserProfile.uid) {
+                firebase.database().ref(`permanentMatchHistory/${currentUserProfile.uid}`).limitToLast(15).once('value').then(snap => {
+                    list.innerHTML = "";
+                    if(snap.exists()) {
+                        let matches = [];
+                        snap.forEach(child => { matches.push(child.val()); });
+                        matches.reverse(); // Newest first
+
+                        matches.forEach(match => {
+                            let eventsHtml = "";
+                            if (match.events && match.events.length > 0) {
+                                eventsHtml = `<div class="mt-4 pt-3 border-t border-white/10 text-xs text-gray-300 max-h-40 overflow-y-auto pr-2">
+                                    <p class="text-[10px] text-green-400 font-bold uppercase tracking-widest mb-2">Logged Analytics Log Stream:</p>
+                                    <ul class="space-y-2">`;
+                                match.events.forEach(e => {
+                                    eventsHtml += `<li class="flex gap-2 items-start"><span class="font-bold text-white bg-black/30 px-1 rounded">${e.time}'</span> <span><b class="text-amber-400">${e.type}</b> - ${e.msg}</span></li>`;
+                                });
+                                eventsHtml += `</ul></div>`;
+                            }
+
+                            list.innerHTML += `
+                                <div class="glass-card p-4 sm:p-5 rounded-xl border-l-4 border-l-amber-500 mb-3 shadow-lg flex flex-col">
+                                    <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest">${match.date || "Cloud Session Record"}</p>
+                                    <p class="font-black text-lg sm:text-xl text-white mt-1">${match.home} <span class="text-green-400 mx-2">${match.score}</span> ${match.away}</p>
+                                    <div class="mt-3 pt-3 border-t border-white/10 flex flex-wrap gap-3 text-[10px] font-mono text-gray-300">
+                                        <span>🧤 Saves: ${match.stats?.homeSaves||0}-${match.stats?.awaySaves||0}</span>
+                                        <span>🎯 Shots Target: ${match.stats?.homeShots||0}-${match.stats?.awayShots||0}</span>
+                                        <span>🛑 Fouls: ${match.stats?.homeFouls||0}-${match.stats?.awayFouls||0}</span>
+                                    </div>
+                                    ${eventsHtml}
+                                </div>
+                            `;
+                        });
+                    } else {
+                        list.innerHTML = `<div class="text-center text-gray-500 mt-4">No permanent cloud match history found.</div>`;
+                    }
+                });
+            } else {
+                // Fallback to local storage logic
+                const historyData = localStorage.getItem('goalkeeperPro_activeData');
+                if (historyData) {
+                    const match = JSON.parse(historyData);
+                    let eventsHtml = "";
+                    if (match.events && match.events.length > 0) {
+                        eventsHtml = `<div class="mt-4 pt-3 border-t border-white/10 text-xs text-gray-300 max-h-40 overflow-y-auto pr-2">
+                            <ul class="space-y-2">`;
+                        match.events.forEach(e => { eventsHtml += `<li class="flex gap-2 items-start"><span class="font-bold text-white bg-black/30 px-1 rounded">${e.time}'</span> <span><b class="text-amber-400">${e.type}</b> - ${e.msg}</span></li>`; });
+                        eventsHtml += `</ul></div>`;
+                    }
+                    list.innerHTML = `
+                        <div class="glass-card p-4 sm:p-5 rounded-xl border-l-4 border-l-amber-500 mb-3 shadow-lg flex flex-col">
+                            <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest">${match.date || "Recent Session Record"}</p>
+                            <p class="font-black text-lg sm:text-xl text-white mt-1">${match.home} <span class="text-green-400 mx-2">${match.score}</span> ${match.away}</p>
+                            ${eventsHtml}
+                        </div>
+                    `;
+                } else {
+                    list.innerHTML = `<div class="text-center text-gray-500 mt-4">No past structural session indexes located on this flash.</div>`;
+                }
+            }
+        }
+        function closeHistory() { document.getElementById('history-modal').classList.add('hidden'); }
+
+        function shareMatch() {
+            const timeStr = formatTime(state.clock.seconds);
+            const status = document.getElementById('status-display').innerText;
+            
+            let summary = `⚽ *GOALKEEPER PRO LIVE MATRIX* ⚽\n\n`;
+            summary += `🏆 Phase: ${state.phase} (${state.weather})\n`;
+            summary += `🏟️ Pitch: ${state.ground} [${state.surface}]\n\n`;
+            summary += `*${state.homeTeam}* [ ${state.homeScore} - ${state.awayScore} ] *${state.awayTeam}*\n`;
+            summary += `⏱️ Clock Position: ${timeStr} (${status})\n`;
+            summary += `📊 Possession Split: Home ${state.possession}% | Away ${100 - state.possession}%\n`;
+            
+            if (navigator.share) {
+                navigator.share({ title: 'Live Match Intelligence Feed', text: summary, url: window.location.href })
+                .catch((error) => console.log('Share vector aborted', error));
+            } else {
+                navigator.clipboard.writeText(summary).then(() => {
+                    alert("Native sharing layer context unavailable on this pipeline browser profile. Summary string parsed to local clipboard stack instead.");
+                });
+            }
+        }
+
+        let camStream = null; let mediaRecorder = null; let recordedChunks = [];
+        async function toggleCamera() {
+            const videoElement = document.getElementById('ref-camera');
+            const controlButton = document.getElementById('cam-btn');
+            
+            if (camStream) {
+                camStream.getTracks().forEach(track => track.stop());
+                camStream = null; videoElement.srcObject = null;
+                controlButton.innerText = "TURN CAM ON";
+                document.getElementById('rec-start-btn').classList.add('hidden');
+                
+                if(torchActive) {
+                    torchActive = false;
+                    const torchBtn = document.getElementById('torch-btn');
+                    torchBtn.classList.replace('bg-yellow-500', 'bg-yellow-500/20');
+                    torchBtn.classList.replace('text-black', 'text-yellow-300');
+                }
+                return;
+            }
+
+            try {
+                camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: true });
+                videoElement.srcObject = camStream;
+                controlButton.innerText = "TURN CAM OFF";
+                document.getElementById('rec-start-btn').classList.remove('hidden');
+            } catch (err) {
+                try {
+                    camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                    videoElement.srcObject = camStream;
+                    controlButton.innerText = "TURN CAM OFF";
+                    document.getElementById('rec-start-btn').classList.remove('hidden');
+                } catch (errFallback) {
+                    alert("Media peripheral constraints blocked hardware capture validation check. Check wrapper settings permissions: " + errFallback.message);
+                }
+            }
+        }
+
+        let torchActive = false;
+        async function toggleTorch() {
+            if (!camStream) {
+                alert("Please turn the Referee Cam ON first to access the torch/flashlight.");
+                return;
+            }
+            try {
+                const track = camStream.getVideoTracks()[0];
+                const capabilities = track.getCapabilities();
+                if (!capabilities.torch) {
+                    alert("Your device or browser does not support Torch/Flashlight control.");
+                    return;
+                }
+                torchActive = !torchActive;
+                await track.applyConstraints({
+                    advanced: [{ torch: torchActive }]
+                });
+                const btn = document.getElementById('torch-btn');
+                if(torchActive) {
+                    btn.classList.replace('bg-yellow-500/20', 'bg-yellow-500');
+                    btn.classList.replace('text-black', 'text-yellow-300');
+                } else {
+                    btn.classList.replace('bg-yellow-500', 'bg-yellow-500/20');
+                    btn.classList.replace('text-black', 'text-yellow-300');
+                }
+            } catch (err) {
+                alert("Failed to toggle torch: " + err.message);
+            }
+        }
+
+        function startRec() {
+            if (!camStream) return;
+            recordedChunks = [];
+            mediaRecorder = new MediaRecorder(camStream, { mimeType: 'video/webm' });
+            mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+            mediaRecorder.start();
+
+            document.getElementById('rec-indicator').classList.remove('hidden');
+            document.getElementById('rec-start-btn').classList.add('hidden');
+            document.getElementById('rec-stop-btn').classList.remove('hidden');
+        }
+
+        function stopRec() {
+            if (!mediaRecorder) return;
+            mediaRecorder.stop();
+            document.getElementById('rec-indicator').classList.add('hidden');
+            document.getElementById('rec-stop-btn').classList.add('hidden');
+            document.getElementById('rec-start-btn').classList.remove('hidden');
+
+            mediaRecorder.onstop = () => {
+                const blob = new Blob(recordedChunks, { type: 'video/webm' });
+                const downloadUrl = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.style.display = 'none'; link.href = downloadUrl;
+                link.download = `GKPro_MatchHighlight_${Date.now()}.webm`;
+                document.body.appendChild(link);
+                link.click();
+                
+                if(isFirebaseActive) {
+                    // NEW CLOUDINARY LOGIC FOR VIDEO UPLOAD REPLACEMENT
+                    uploadVideoMediaToCloudinary(blob);
+                } else {
+                    appendLocalMockVideoToGallery(downloadUrl);
+                }
+
+                setTimeout(() => { document.body.removeChild(link); if(!isFirebaseActive) window.URL.revokeObjectURL(downloadUrl); }, 100);
+            };
+        }
+
+        // ==========================================
+        // NEW CLOUDINARY VIDEO UPLOAD & SYNC LOGIC
+        // ==========================================
+        function uploadVideoMediaToCloudinary(videoBlob) {
+            logToTimeline("CLOUD", "Uploading highlight clip to Cloudinary...", "⏳", "text-cyan-400");
+            const formData = new FormData();
+            formData.append('file', videoBlob);
+            formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+            
+            fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/video/upload`, {
+                method: 'POST',
+                body: formData
+            }).then(res => res.json()).then(data => {
+                if(data.secure_url) {
+                    logToTimeline("CLOUD SUCCESS", "Clip archived to Cloudinary media pool.", "☁️", "text-green-400");
+                    
+                    // NEW FEATURE: PUSH TO SYNCED VIDEOS METADATA NODE
+                    if (isFirebaseActive && currentUserProfile.uid) {
+                        firebase.database().ref('syncedVideos').push({
+                            url: data.secure_url,
+                            uploaderUid: currentUserProfile.uid,
+                            uploaderName: currentUserProfile.name || currentUserProfile.nickname || "Anonymous Coach",
+                            timestamp: Date.now()
+                        });
+                    } else {
+                        appendOnlineVideoToGallery(data.secure_url, `clip_${Date.now()}.webm`, "You", Date.now());
+                    }
+                } else {
+                    throw new Error(data.error?.message || "Cloudinary generic error");
+                }
+            }).catch(err => {
+                console.error("Cloudinary Upload failed:", err);
+                logToTimeline("CLOUD ERROR", "Cloudinary upload rejected.", "❌", "text-red-400");
+            });
+        }
+
+        // NEW FEATURE: LISTEN FOR SYNCED VIDEOS ACROSS DEVICES
+        function listenForSyncedVideos() {
+            if(!isFirebaseActive) return;
+            const galleryRef = firebase.database().ref('syncedVideos');
+            // Only listen to the last 20 globally synced videos to prevent overwhelming
+            galleryRef.limitToLast(20).on('child_added', (snapshot) => {
+                const videoData = snapshot.val();
+                if(videoData && videoData.url) {
+                    appendOnlineVideoToGallery(videoData.url, `clip_${videoData.timestamp}.webm`, videoData.uploaderName, videoData.timestamp);
+                }
+            });
+        }
+
+        /* OLD FIREBASE STORAGE UPLOAD LOGIC PRESERVED */
+        function uploadVideoToFirebaseCloud(videoBlob) {
+            const fileName = `clip_${Date.now()}.webm`;
+            const uploadTask = storageRef.child(`match_highlights/${fileName}`).put(videoBlob);
+            
+            logToTimeline("CLOUD", "Uploading highlight clip to Firebase...", "⏳", "text-cyan-400");
+
+            uploadTask.on('state_changed', 
+                (snapshot) => { }, 
+                (error) => {
+                    console.error("Upload failed:", error);
+                    logToTimeline("CLOUD ERROR", "Cloud upload handshake rejected.", "❌", "text-red-400");
+                }, 
+                () => {
+                    uploadTask.snapshot.ref.getDownloadURL().then((downloadURL) => {
+                        logToTimeline("CLOUD SUCCESS", "Clip archived to Firebase storage.", "☁️", "text-green-400");
+                        appendOnlineVideoToGallery(downloadURL, fileName, "Legacy Firebase", Date.now());
+                    });
+                }
+            );
+        }
+
+        function appendOnlineVideoToGallery(url, title, uploaderName = "Cloud User", timestamp = Date.now()) {
+            const emptyMsg = document.getElementById('gallery-empty-msg');
+            if(emptyMsg) emptyMsg.remove();
+
+            const dateString = new Date(timestamp).toLocaleDateString();
+
+            const grid = document.getElementById('gallery-grid');
+            const card = document.createElement('div');
+            card.className = "glass-card p-2 rounded-xl border border-white/10 flex flex-col gap-2 shadow-lg";
+            card.innerHTML = `
+                <video src="${url}" controls class="w-full rounded-lg bg-black object-cover aspect-video"></video>
+                <div class="flex flex-col gap-1 px-1">
+                    <div class="flex justify-between items-center">
+                        <span class="text-[10px] font-mono text-cyan-300 truncate w-2/3" title="${title}">${title}</span>
+                        <a href="${url}" target="_blank" class="text-[10px] font-bold text-cyan-400 hover:underline">Open 🔗</a>
+                    </div>
+                    <div class="flex justify-between items-center border-t border-white/10 pt-1">
+                        <span class="text-[9px] text-gray-400">👤 ${uploaderName}</span>
+                        <span class="text-[9px] text-gray-500">📅 ${dateString}</span>
+                    </div>
+                </div>
+            `;
+            grid.prepend(card);
+        }
+
+        function appendLocalMockVideoToGallery(localBlobUrl) {
+            const emptyMsg = document.getElementById('gallery-empty-msg');
+            if(emptyMsg) emptyMsg.remove();
+
+            const grid = document.getElementById('gallery-grid');
+            const card = document.createElement('div');
+            card.className = "glass-card p-2 rounded-xl border border-white/10 flex flex-col gap-2";
+            card.innerHTML = `
+                <video src="${localBlobUrl}" controls class="w-full rounded-lg bg-black object-cover aspect-video"></video>
+                <div class="flex justify-between items-center px-1">
+                    <span class="text-[10px] font-mono text-amber-400 truncate">GKPro_LocalClip_${Date.now()}.webm</span>
+                    <span class="text-[9px] text-gray-500 uppercase font-bold">Offline Saved</span>
+                </div>
+            `;
+            grid.prepend(card);
+        }
+
+        function toggleStadiumCrowdAmbient() {
+            try {
+                let context = audioCtxInstance || new (window.AudioContext || window.webkitAudioContext)();
+                if (!audioCtxInstance) audioCtxInstance = context;
+
+                const btn = document.getElementById('stadium-ambient-btn');
+
+                if (ambientCrowdNode) {
+                    ambientCrowdNode.gainNode.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.5);
+                    setTimeout(() => { ambientCrowdNode.source.stop(); ambientCrowdNode = null; }, 600);
+                    btn.innerText = "🔊 Turn Ambience On";
+                    btn.classList.replace('bg-green-600', 'bg-emerald-600/20');
+                    return;
+                }
+
+                let bufferSize = 2 * context.sampleRate;
+                let noiseBuffer = context.createBuffer(1, bufferSize, context.sampleRate);
+                let output = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    output[i] = Math.random() * 2.0 - 1.0;
+                }
+
+                let whiteNoise = context.createBufferSource();
+                whiteNoise.buffer = noiseBuffer;
+                whiteNoise.loop = true;
+
+                let crowdFilter = context.createBiquadFilter();
+                crowdFilter.type = 'bandpass';
+                crowdFilter.frequency.setValueAtTime(350, context.currentTime);
+                crowdFilter.Q.setValueAtTime(1.5, context.currentTime);
+
+                let lowpass = context.createBiquadFilter();
+                lowpass.type = 'lowpass';
+                lowpass.frequency.setValueAtTime(700, context.currentTime);
+
+                let gainNode = context.createGain();
+                gainNode.gain.setValueAtTime(0.001, context.currentTime);
+                gainNode.gain.linearRampToValueAtTime(0.06, context.currentTime + 1.5);
+
+                whiteNoise.connect(crowdFilter);
+                crowdFilter.connect(lowpass);
+                lowpass.connect(gainNode);
+                gainNode.connect(context.destination);
+
+                whiteNoise.start();
+                ambientCrowdNode = { source: whiteNoise, gainNode: gainNode };
+                btn.innerText = "🔇 Turn Ambience Off";
+                btn.classList.add('bg-green-600');
+            } catch (err) {
+                console.log("Audio crowd context failure: ", err);
+            }
+        }
+
+        function triggerCrowdBlast(type) {
+            try {
+                let context = audioCtxInstance || new (window.AudioContext || window.webkitAudioContext)();
+                if (!audioCtxInstance) audioCtxInstance = context;
+
+                let bufferSize = context.sampleRate * 1.5;
+                let buffer = context.createBuffer(1, bufferSize, context.sampleRate);
+                let data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2.0 - 1.0;
+                }
+
+                let noiseNode = context.createBufferSource();
+                noiseNode.buffer = buffer;
+
+                let filter = context.createBiquadFilter();
+                let gain = context.createGain();
+
+                if (type === 'cheer') {
+                    filter.type = 'bandpass';
+                    filter.frequency.setValueAtTime(450, context.currentTime);
+                    filter.frequency.exponentialRampToValueAtTime(900, context.currentTime + 0.4);
+                    filter.Q.setValueAtTime(2, context.currentTime);
+                    gain.gain.setValueAtTime(0.25, context.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 1.4);
+                } else { 
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(180, context.currentTime);
+                    gain.gain.setValueAtTime(0.3, context.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 1.2);
+                }
+
+                noiseNode.connect(filter);
+                filter.connect(gain);
+                gain.connect(context.destination);
+                noiseNode.start();
+            } catch (e) {
+                console.log("Blast audio error bypassed.");
+            }
+        }
+
+        function generateCommentaryText(text) {
+            const block = document.getElementById('live-commentary-text');
+            if (block) {
+                block.classList.add('opacity-0');
+                setTimeout(() => {
+                    block.innerHTML = text;
+                    block.classList.remove('opacity-0');
+                }, 200);
+            }
+            if ('speechSynthesis' in window) {
+                let utterance = new SpeechSynthesisUtterance(text.replace(/<\/?[^>]+(>|$)/g, ""));
+                utterance.rate = 1.1;
+                utterance.pitch = 1.0;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function generateDynamicMatchCommentary(player, team, type) {
+            let options = [];
+            if (type === 'GOAL') {
+                options = [
+                    `UNBELIEVABLE! ${player} finds the back of the net for ${team}! The stadium is absolute bedlam!`,
+                    `GOAL!! A absolute wonder strike by ${player}! The goalkeeper had absolutely no chance tracking that vector!`,
+                    `Stunning execution! ${player} glides through the defensive backline and curls it home for ${team}!`
+                ];
+            } else if (type === 'FREE KICK') {
+                options = [
+                    `The whistle blows! Referee awards a critical Free Kick to ${team}. ${player} steps up over the ball...`,
+                    `Dangerous play down the pitch! Free kick ordered. ${player} is aligning the tactical line wall markers.`,
+                    `📐 Free Kick given to ${team}! This is well within striking distance for a specialized shooter.`
+                ];
+            } else if (type === 'FOUL') {
+                options = [
+                    `Hard crunching tackle! The ref rules that a clear foul by ${player}.`,
+                    `🛑 Foul called! ${player} went in aggressively and completely missed the ball. Tactical briefing underway.`,
+                    `Referee steps in immediately to declare a foul. ${team} loses control tempo.`
+                ];
+            } else if (type === 'GK SAVE') {
+                options = [
+                    `🧤 SENSATIONAL SAVE! ${player} extends completely and tips it over the crossbar! Elite goalkeeping!`,
+                    `What a reaction! ${player} stops a definitive bullet shot on target dead in its tracks!`,
+                    `Pure class between the posts. ${player} positions cleanly and locks down the attempt.`
+                ];
+            } else if (type === 'HAND') {
+                options = [
+                    `✋ Hand ball! The official spots an unlawful touch by ${player}. Play halts instantly.`,
+                    `Whistle blasts! ${player} checked the ball with the arm frame. Possession shifts.`
+                ];
+            } else if (type === 'CORNER KICK') {
+                options = [
+                    `🚩 Corner kick awarded! ${player} heads to the flag indicator to deliver an inswinging cross blueprint.`,
+                    `Defensive deflection leads out to a corner for ${team}. Big aerial targets moving forward.`
+                ];
+            } else {
+                options = [`Event logged: ${type} parameters mapped by ${player} for ${team} roster matrix.`];
+            }
+            let choice = options[Math.floor(Math.random() * options.length)];
+            generateCommentaryText(choice);
+        }
+
+        function runProceduralCommentarySim() {
+            if (!state.clock.isRunning) return;
+            let ambientLines = [
+                "Both squads are battling intensely in the midfield third block, checking structural openings.",
+                "Tactical shape looks incredibly resilient right now. Managers shouting alternate alignment shifts.",
+                "High pressing system from the attacking forwards forcing a quick backward clearance cycle.",
+                "Live metric tracking indicates intense possession wrestling along the wings.",
+                "Crowd chanting loudly as the game continues to unfold with dynamic technical complexity."
+            ];
+            generateCommentaryText(ambientLines[Math.floor(Math.random() * ambientLines.length)]);
+        }
+
+        function startWeatherParticleFx(weatherProfile) {
+            const canvas = document.getElementById('weather-canvas');
+            if(!canvas) return;
+            const ctx = canvas.getContext('2d');
+            let particles = [];
+            
+            function resize() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            if(dynamicWeatherInterval) clearInterval(dynamicWeatherInterval);
+
+            let maxParticles = 0;
+            let speedY = 0;
+            let speedX = 0;
+            let color = "rgba(255,255,255,0.2)";
+
+            if(weatherProfile.includes("Rainy")) {
+                maxParticles = 120; speedY = 12; speedX = -2; color = "rgba(156,163,175,0.4)";
+            } else if(weatherProfile.includes("Overcast")) {
+                maxParticles = 20; speedY = 0.5; speedX = 0.2; color = "rgba(255,255,255,0.05)";
+            } else {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                return; 
+            }
+
+            for(let i=0; i<maxParticles; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    l: Math.random() * 20 + 5,
+                    v: Math.random() * speedY + 4
+                });
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                for(let i=0; i<particles.length; i++) {
+                    let p = particles[i];
+                    ctx.moveTo(p.x, p.y);
+                    ctx.lineTo(p.x + speedX, p.y + p.l);
+                }
+                ctx.stroke();
+                update();
+            }
+
+            function update() {
+                for(let i=0; i<particles.length; i++) {
+                    let p = particles[i];
+                    p.y += p.v;
+                    p.x += speedX;
+                    if(p.y > canvas.height) {
+                        p.y = -20;
+                        p.x = Math.random() * canvas.width;
+                    }
+                }
+            }
+
+            dynamicWeatherInterval = setInterval(draw, 30);
+        }
+
+        function applyFormationPreset(team, formation) {
+            logToTimeline("TACTICS", `${team === 'home' ? 'Home' : 'Away'} team structure aligned to ${formation}.`);
+        }
+
+        function renderPlayerStats() {
+            const container = document.getElementById('player-stats-container');
+            if(!container) return;
+            container.innerHTML = "";
+            let items = Object.keys(state.playerStats);
+            if(items.length === 0) {
+                container.innerHTML = `<div class="italic text-gray-500">Log events to see player stats appear here...</div>`;
+                return;
+            }
+            items.forEach(p => {
+                let s = state.playerStats[p];
+                let div = document.createElement('div');
+                div.className = "bg-black/30 p-2 rounded border border-white/5";
+                div.innerHTML = `🏃‍♂️ <b>${p}</b> -> Goals: ${s.goals} | Ast: ${s.assists} | Saves: ${s.saves} | Fouls: ${s.fouls} | Cards: ${s.cards}`;
+                container.appendChild(div);
+            });
+        }
+
+        function openSyncCodesBox() {
+            openCrossDeviceSyncModal();
+        }
+
+        function openCrossDeviceSyncModal() {
+            const payload = {
+                date: state.date, home: state.homeTeam, away: state.awayTeam,
+                score: `${state.homeScore} - ${state.awayScore}`,
+                stats: state.stats, events: state.events, possession: state.possession, playerStats: state.playerStats
+            };
+            document.getElementById('sync-export-textarea').value = btoa(JSON.stringify(payload));
+            document.getElementById('cross-device-sync-modal').classList.remove('hidden');
+        }
+
+        function closeCrossDeviceSyncModal() {
+            document.getElementById('cross-device-sync-modal').classList.add('hidden');
+        }
+
+        function copyGeneratedSyncCodeStringToClipboard() {
+            const tx = document.getElementById('sync-export-textarea');
+            tx.select();
+            document.execCommand('copy');
+            alert("Sync code copied!");
+        }
+
+        function processIncomingCrossDeviceMatchString() {
+            const val = document.getElementById('sync-import-textarea').value.trim();
+            if(!val) return;
+            try {
+                const data = JSON.parse(atob(val));
+                state.date = data.date || "";
+                state.homeTeam = data.home || "";
+                state.awayTeam = data.away || "";
+                let scoreArr = (data.score || "0 - 0").split("-");
+                state.homeScore = parseInt(scoreArr[0]) || 0;
+                state.awayScore = parseInt(scoreArr[1]) || 0;
+                state.stats = data.stats || state.stats;
+                state.events = data.events || [];
+                state.possession = data.possession || 50;
+                state.playerStats = data.playerStats || {};
+
+                document.getElementById('dash-home-name').innerText = state.homeTeam.toUpperCase();
+                document.getElementById('dash-away-name').innerText = state.awayTeam.toUpperCase();
+                document.getElementById('dash-home-score').innerText = state.homeScore;
+                document.getElementById('dash-away-score').innerText = state.awayScore;
+                
+                document.getElementById('stat-home-saves').innerText = state.stats.homeSaves;
+                document.getElementById('stat-away-saves').innerText = state.stats.awaySaves;
+                document.getElementById('stat-home-shots').innerText = state.stats.homeShots;
+                document.getElementById('stat-away-shots').innerText = state.stats.awayShots;
+                document.getElementById('stat-home-fouls').innerText = state.stats.homeFouls;
+                document.getElementById('stat-away-fouls').innerText = state.stats.awayFouls;
+
+                const tl = document.getElementById('timeline');
+                tl.innerHTML = "";
+                state.events.forEach(ev => {
+                    const el = document.createElement('div');
+                    el.className = "glass-card p-3 rounded-xl flex gap-3 items-start mb-2 border-l-2 border-l-gray-500";
+                    el.innerHTML = `<span class="text-[10px] font-mono font-bold bg-black/20 text-gray-300 px-2 py-1 rounded mt-0.5">${String(ev.time).padStart(2,'0')}'</span><div><p class="font-bold text-sm text-gray-300">${ev.type}</p><p class="text-xs text-gray-400 mt-0.5">${ev.msg}</p></div>`;
+                    tl.appendChild(el);
+                });
+
+                closeCrossDeviceSyncModal();
+                document.getElementById('setup-view').style.display = 'none';
+                document.getElementById('dashboard-view').classList.remove('hidden');
+                document.getElementById('dashboard-view').classList.remove('opacity-0');
+                initTacticalCanvas();
+                renderPlayerStats();
+                alert("Import mapping sync complete!");
+            } catch(e) {
+                alert("Invalid synchronization string structure token.");
+            }
+        }
+
+        // ==========================================
+        // FIXED PROFILE PICTURE RENDERING IN CHAT
+        // ==========================================
+        function sendLiveFirebaseChatMessage() {
+            const input = document.getElementById('chat-msg-input');
+            const msgText = input.value.trim();
+            if(!msgText) return;
+
+            const senderName = currentUserProfile.name || "Anonymous Coach";
+            const senderPicOrAvatar = currentUserProfile.pic || currentUserProfile.avatar || "👨‍💼";
+
+            if(isFirebaseActive) {
+                dbRef.push({
+                    sender: senderName,
+                    avatar: senderPicOrAvatar,
+                    message: msgText,
+                    timestamp: Date.now(),
+                    uid: currentUserProfile.uid
+                });
+                input.value = "";
+            } else {
+                appendMessageToChatLayout(senderName, msgText, true, senderPicOrAvatar);
+                input.value = "";
+                setTimeout(() => {
+                    appendMessageToChatLayout("System Bot Relay", "Connect your real Firebase configuration credentials to send messages to active friends!", false, "🤖");
+                }, 1000);
+            }
+        }
+
+        function listenForFirebaseChats() {
+            if(!isFirebaseActive) return;
+            dbRef.limitToLast(25).on('child_added', (snapshot) => {
+                const data = snapshot.val();
+                const isMe = data.uid === currentUserProfile.uid;
+                appendMessageToChatLayout(data.sender, data.message, isMe, data.avatar);
+            });
+        }
+
+        function appendMessageToChatLayout(sender, message, isMe, avatarOrPic = "👤") {
+            const container = document.getElementById('chat-messages-container');
+            const div = document.createElement('div');
+            
+            let avatarHtml = "";
+            // FIX: Safely check for http URL logic for rendering profile pictures in chat bubbles
+            if (avatarOrPic && avatarOrPic.includes('http')) { 
+                avatarHtml = `<img src="${avatarOrPic}" class="w-10 h-10 rounded-full object-cover shadow-sm">`;
+            } else {
+                avatarHtml = `<div class="text-2xl">${avatarOrPic}</div>`;
+            }
+
+            if(isMe) {
+                div.className = "self-end bg-blue-600/50 rounded-xl rounded-tr-none p-3 max-w-[85%] text-sm text-white shadow-lg mb-1 flex items-start gap-2";
+                div.innerHTML = `
+                    <div class="flex-1">
+                        <span class="text-[9px] block text-cyan-400 font-bold mb-0.5 text-right">You</span>
+                        <div class="text-right">${message}</div>
+                    </div>
+                    <div class="bg-black/40 rounded-full p-1 flex items-center justify-center shrink-0 border border-blue-400/30 overflow-hidden w-10 h-10">${avatarHtml}</div>
+                `;
+            } else {
+                div.className = "self-start bg-white/10 rounded-xl rounded-tl-none p-3 max-w-[85%] text-sm text-gray-200 shadow-lg mb-1 flex items-start gap-2";
+                div.innerHTML = `
+                    <div class="bg-black/40 rounded-full p-1 flex items-center justify-center shrink-0 border border-white/10 overflow-hidden w-10 h-10">${avatarHtml}</div>
+                    <div class="flex-1">
+                        <span class="text-[9px] block text-green-400 font-bold mb-0.5">${sender}</span>
+                        <div>${message}</div>
+                    </div>
+                `;
+            }
+            
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function openFriendsModal() {
+            document.getElementById('my-uid-display').value = currentUserProfile.uid || "Demo_UID_123";
+            loadFriendsList();
+            loadFollowHistory(); // NEW FEATURE LOAD
+            loadGroupsList(); // Load groups when opening modal
+            document.getElementById('friends-modal').classList.remove('hidden');
+        }
+        
+        function closeFriendsModal() {
+            document.getElementById('friends-modal').classList.add('hidden');
+            document.getElementById('friend-search-results').classList.add('hidden');
+            document.getElementById('friend-search-input').value = "";
+        }
+        
+        function copyMyUID() {
+            const input = document.getElementById('my-uid-display');
+            input.select(); document.execCommand('copy');
+            alert("UID Copied to clipboard! Share this so friends can find you.");
+        }
+
+        // ENHANCED FEATURE: USERNAME + NICKNAME + UID SEARCH
+        function searchFriend() {
+            const query = document.getElementById('friend-search-input').value.trim().toLowerCase();
+            if(!query) return alert("Enter a UID, username, or nickname to search.");
+            if(query === currentUserProfile.uid.toLowerCase()) return alert("You cannot search yourself.");
+            
+            const resContainer = document.getElementById('friend-search-results');
+            resContainer.innerHTML = "<p class='text-xs text-gray-400'>Scanning global database...</p>";
+            resContainer.classList.remove('hidden');
+
+            if(isFirebaseActive) {
+                // Fetching all users to perform wildcard matching locally for flexibility (UID, Name, Nickname)
+                firebase.database().ref(`users`).once('value').then(snap => {
+                    if(snap.exists()) {
+                        let matchedUsersHTML = "";
+                        let foundCount = 0;
+
+                        snap.forEach(child => {
+                            let f = child.val();
+                            let fuid = child.key;
+
+                            if (fuid === currentUserProfile.uid) return; // Skip self
+
+                            let nameMatch = f.name && f.name.toLowerCase().includes(query);
+                            let nickMatch = f.nickname && f.nickname.toLowerCase().includes(query);
+                            let uidMatch = fuid.toLowerCase() === query;
+
+                            if (nameMatch || nickMatch || uidMatch) {
+                                foundCount++;
+                                let picHtml = (f.pic && f.pic.includes('http')) ? `<img src="${f.pic}" class="w-10 h-10 rounded-full object-cover">` : `<div class="text-3xl">${f.avatar || '👨‍💼'}</div>`;
+                                let nickDisplay = f.nickname ? `<span class="text-[10px] bg-fuchsia-600/30 text-fuchsia-300 px-1.5 py-0.5 rounded ml-1">@${f.nickname}</span>` : "";
+
+                                matchedUsersHTML += `
+                                    <div class="flex items-center justify-between gap-3 bg-black/50 p-2 rounded-lg border border-white/5">
+                                        <div class="flex items-center gap-3">
+                                            ${picHtml}
+                                            <div>
+                                                <p class="font-bold text-white text-sm flex items-center">${f.name} ${nickDisplay}</p>
+                                                <p class="text-[9px] text-gray-500 font-mono">UID: ${fuid}</p>
+                                            </div>
+                                        </div>
+                                        <button onclick="followUser('${fuid}', '${f.name.replace(/'/g, "\\'")}', '${f.pic || f.avatar || '👨‍💼'}')" class="bg-fuchsia-600 hover:bg-fuchsia-500 px-3 py-1.5 rounded text-xs font-bold transition text-white shadow">Follow</button>
+                                    </div>
+                                `;
+                            }
+                        });
+
+                        if (foundCount > 0) {
+                            resContainer.innerHTML = matchedUsersHTML;
+                        } else {
+                            resContainer.innerHTML = "<p class='text-xs text-red-400'>No users found matching that criteria.</p>";
+                        }
+                    } else {
+                        resContainer.innerHTML = "<p class='text-xs text-red-400'>Database is empty.</p>";
+                    }
+                });
+            } else {
+                resContainer.innerHTML = `
+                    <div class="flex items-center justify-between gap-3 bg-black/50 p-2 rounded-lg">
+                        <div class="text-3xl">🤖</div>
+                        <div>
+                            <p class="font-bold text-white text-sm">Demo Coach <span class="text-[10px] bg-fuchsia-600/30 text-fuchsia-300 px-1 rounded ml-1">@Demo</span></p>
+                            <p class="text-[9px] text-gray-500 font-mono">UID: demo_user_123</p>
+                        </div>
+                        <button onclick="followUser('${query}', 'Demo Coach', '🤖')" class="bg-fuchsia-600 px-3 py-1 rounded text-xs font-bold text-white shadow">Follow</button>
+                    </div>`;
+            }
+        }
+
+        // ENHANCED FEATURE: PERMANENT FOLLOW HISTORY RECORDING
+        function followUser(uid, name, picOrAvatar) {
+            if(isFirebaseActive) {
+                const friendData = { name: name, picOrAvatar: picOrAvatar, addedAt: Date.now() };
+
+                // 1. Save to active friends list
+                firebase.database().ref(`users/${currentUserProfile.uid}/friends/${uid}`).set(friendData);
+                
+                // 2. Save to Permanent Follow History log (never deleted)
+                firebase.database().ref(`followHistory/${currentUserProfile.uid}/${uid}`).set(friendData).then(() => {
+                    alert(`Now following ${name}!`);
+                    document.getElementById('friend-search-results').classList.add('hidden');
+                    // No need to manually call loads if .on() is active, but we can to be safe
+                });
+            } else {
+                alert(`Followed ${name} (Offline Mode Demo)`);
+                document.getElementById('friend-search-results').classList.add('hidden');
+            }
+        }
+
+        function loadFriendsList() {
+            const list = document.getElementById('friends-list');
+            if(!isFirebaseActive) {
+                list.innerHTML = `<div class="text-center text-xs text-gray-500 py-4">Offline mode. Connect Firebase to see friends.</div>`;
+                return;
+            }
+            
+            if(friendsListenerRef) friendsListenerRef.off();
+            friendsListenerRef = firebase.database().ref(`users/${currentUserProfile.uid}/friends`);
+            
+            friendsListenerRef.on('value', snap => {
+                if(snap.exists()) {
+                    list.innerHTML = "";
+                    snap.forEach(child => {
+                        let f = child.val();
+                        let fuid = child.key;
+                        let picHtml = (f.picOrAvatar && f.picOrAvatar.includes('http')) ? `<img src="${f.picOrAvatar}" class="w-8 h-8 rounded-full object-cover border border-fuchsia-500/50">` : `<div class="text-2xl">${f.picOrAvatar}</div>`;
+                        
+                        list.innerHTML += `
+                            <div class="glass-card p-2 rounded-lg flex justify-between items-center mb-2 border border-white/5 shadow-sm">
+                                <div class="flex items-center gap-2">
+                                    ${picHtml}
+                                    <span class="text-xs font-bold text-gray-200">${f.name}</span>
+                                </div>
+                                <button onclick="openDM('${fuid}', '${f.name.replace(/'/g, "\\'")}')" class="bg-purple-600/30 hover:bg-purple-600 text-purple-300 hover:text-white px-3 py-1 rounded text-xs font-bold border border-purple-500/30 transition shadow-lg">Message</button>
+                            </div>
+                        `;
+                    });
+                } else {
+                    list.innerHTML = `<div class="text-center text-xs text-gray-500 py-4">No friends added yet. Search to connect.</div>`;
+                }
+            });
+        }
+
+        // NEW FEATURE: LOAD PERMANENT FOLLOW HISTORY (REALTIME)
+        function loadFollowHistory() {
+            const list = document.getElementById('follow-history-list');
+            if(!isFirebaseActive) {
+                list.innerHTML = `<div class="text-[10px] text-gray-600 italic px-2">Firebase required for history sync.</div>`;
+                return;
+            }
+            
+            if(followHistoryListenerRef) followHistoryListenerRef.off();
+            followHistoryListenerRef = firebase.database().ref(`followHistory/${currentUserProfile.uid}`);
+            
+            followHistoryListenerRef.on('value', snap => {
+                if(snap.exists()) {
+                    list.innerHTML = "";
+                    snap.forEach(child => {
+                        let f = child.val();
+                        let fuid = child.key;
+                        let picHtml = (f.picOrAvatar && f.picOrAvatar.includes('http')) ? `<img src="${f.picOrAvatar}" class="w-10 h-10 rounded-full object-cover border border-fuchsia-500/30 shadow-md">` : `<div class="text-2xl bg-black/40 rounded-full w-10 h-10 flex items-center justify-center border border-fuchsia-500/30 shadow-md">${f.picOrAvatar}</div>`;
+                        
+                        list.innerHTML += `
+                            <div class="flex flex-col items-center gap-1 min-w-[60px] cursor-pointer hover:scale-105 transition transform" onclick="openDM('${fuid}', '${f.name.replace(/'/g, "\\'")}')" title="Message ${f.name}">
+                                ${picHtml}
+                                <span class="text-[9px] font-bold text-gray-400 truncate w-full text-center">${f.name.split(' ')[0]}</span>
+                            </div>
+                        `;
+                    });
+                } else {
+                    list.innerHTML = `<div class="text-[10px] text-gray-600 italic px-2">No historical follows recorded yet.</div>`;
+                }
+            });
+        }
+
+        let currentDMUser = null;
+        let dmListenerRef = null;
+
+        function openDM(targetUid, targetName) {
+            currentDMUser = { uid: targetUid, name: targetName };
+            document.getElementById('dm-title').innerHTML = `💬 Chat: ${targetName}`;
+            document.getElementById('dm-messages-container').innerHTML = "<div class='text-center text-xs text-gray-500 mt-2'>Loading secure connection...</div>";
+            document.getElementById('dm-modal').classList.remove('hidden');
+            
+            if(dmListenerRef) dmListenerRef.off();
+
+            if(isFirebaseActive) {
+                const roomID = [currentUserProfile.uid, targetUid].sort().join('_');
+                dmListenerRef = firebase.database().ref(`private_chats/${roomID}`);
+                
+                dmListenerRef.on('value', snap => {
+                    const container = document.getElementById('dm-messages-container');
+                    container.innerHTML = "";
+                    if(snap.exists()) {
+                        snap.forEach(msgSnap => {
+                            let m = msgSnap.val();
+                            let isMe = m.senderUid === currentUserProfile.uid;
+                            
+                            let div = document.createElement('div');
+                            if(isMe) {
+                                div.className = "self-end bg-purple-600/50 rounded-xl rounded-tr-none p-2 max-w-[80%] text-sm text-white shadow mb-1";
+                                div.innerHTML = `<div class="text-right text-[10px] text-purple-300 mb-0.5">You</div><div>${m.text}</div>`;
+                            } else {
+                                div.className = "self-start bg-white/10 rounded-xl rounded-tl-none p-2 max-w-[80%] text-sm text-gray-200 shadow mb-1";
+                                div.innerHTML = `<div class="text-[10px] text-fuchsia-400 mb-0.5">${targetName}</div><div>${m.text}</div>`;
+                            }
+                            container.appendChild(div);
+                        });
+                        container.scrollTop = container.scrollHeight;
+                    } else {
+                        container.innerHTML = "<div class='text-center text-xs text-gray-500 mt-4'>No messages yet. Say hi!</div>";
+                    }
+                });
+            }
+        }
+
+        function closeDM() {
+            if(dmListenerRef) dmListenerRef.off();
+            document.getElementById('dm-modal').classList.add('hidden');
+        }
+
+        function sendDM() {
+            if(!currentDMUser || !isFirebaseActive) return;
+            const input = document.getElementById('dm-msg-input');
+            const text = input.value.trim();
+            if(!text) return;
+
+            const roomID = [currentUserProfile.uid, currentDMUser.uid].sort().join('_');
+            firebase.database().ref(`private_chats/${roomID}`).push({
+                senderUid: currentUserProfile.uid,
+                text: text,
+                timestamp: Date.now()
+            });
+            input.value = "";
+        }
+
+        // ==========================================
+        // NEW GROUP CREATION, PICTURES & CHAT LOGIC
+        // ==========================================
+        let customGroupPicUrl = null;
+
+        async function handleGroupPicUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const loadingText = document.getElementById('group-upload-loading-text');
+            if(loadingText) loadingText.classList.remove('hidden');
+
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+
+            try {
+                const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await res.json();
+                
+                if (data.secure_url) {
+                    customGroupPicUrl = data.secure_url;
+                    const preview = document.getElementById('group-pic-preview');
+                    if(preview) {
+                        preview.src = customGroupPicUrl;
+                        preview.classList.remove('hidden');
+                    }
+                    if(loadingText) loadingText.classList.add('hidden');
+                } else {
+                    throw new Error(data.error?.message || "Unknown error");
+                }
+            } catch(err) {
+                if(loadingText) loadingText.classList.add('hidden');
+                alert("Group image upload failed. Check Cloudinary settings. Details: " + err.message);
+                
+                // Visual Fallback
+                customGroupPicUrl = URL.createObjectURL(file);
+                const preview = document.getElementById('group-pic-preview');
+                preview.src = customGroupPicUrl;
+                preview.classList.remove('hidden');
+            }
+        }
+
+        function openCreateGroupModal() {
+            if(!isFirebaseActive) return alert("Firebase connection required to create a group.");
+            
+            const container = document.getElementById('group-friends-checkboxes');
+            container.innerHTML = "<div class='text-center text-xs text-gray-500'>Loading friends...</div>";
+            document.getElementById('create-group-modal').classList.remove('hidden');
+
+            firebase.database().ref(`users/${currentUserProfile.uid}/friends`).once('value').then(snap => {
+                container.innerHTML = "";
+                if(snap.exists()) {
+                    snap.forEach(child => {
+                        let f = child.val();
+                        let fuid = child.key;
+                        container.innerHTML += `
+                            <label class="flex items-center gap-3 p-2 hover:bg-white/5 rounded cursor-pointer transition border border-transparent hover:border-white/10">
+                                <input type="checkbox" value="${fuid}" class="group-member-checkbox accent-indigo-500 w-4 h-4">
+                                <span class="text-sm font-bold text-gray-200">${f.name}</span>
+                            </label>
+                        `;
+                    });
+                } else {
+                    container.innerHTML = "<div class='text-center text-xs text-gray-400 py-2'>You need to follow friends first to create a group.</div>";
+                }
+            });
+        }
+
+        function closeCreateGroupModal() {
+            document.getElementById('create-group-modal').classList.add('hidden');
+            document.getElementById('new-group-name').value = "";
+            document.getElementById('group-pic-upload').value = "";
+            document.getElementById('group-pic-preview').classList.add('hidden');
+            customGroupPicUrl = null;
+        }
+
+        function confirmCreateGroup() {
+            const groupName = document.getElementById('new-group-name').value.trim();
+            if(!groupName) return alert("Please enter a Group Name.");
+
+            const checkboxes = document.querySelectorAll('.group-member-checkbox:checked');
+            if(checkboxes.length === 0) return alert("Please select at least one friend to form a coalition.");
+
+            const members = {};
+            members[currentUserProfile.uid] = true; // Add self
+            checkboxes.forEach(cb => { members[cb.value] = true; });
+
+            const groupId = `group_${Date.now()}`;
+            const groupPicToSave = customGroupPicUrl || "🌐";
+
+            const groupData = {
+                name: groupName,
+                pic: groupPicToSave,
+                createdAt: Date.now(),
+                admin: currentUserProfile.uid,
+                members: members
+            };
+
+            // Save group metadata permanently
+            firebase.database().ref(`groups/${groupId}`).set(groupData).then(() => {
+                // Add permanent group reference to all members' user profiles
+                const updates = {};
+                Object.keys(members).forEach(uid => {
+                    updates[`users/${uid}/groups/${groupId}`] = {
+                        name: groupName,
+                        pic: groupPicToSave
+                    };
+                });
+                firebase.database().ref().update(updates).then(() => {
+                    alert("Group created successfully!");
+                    closeCreateGroupModal();
+                    // Real-time listener will auto-update the UI
+                });
+            });
+        }
+
+        // REAL-TIME GROUP SYNC LISTENER
+        function loadGroupsList() {
+            const list = document.getElementById('groups-list');
+            if(!isFirebaseActive) return;
+            if(!currentUserProfile || !currentUserProfile.uid) {
+
+    setTimeout(() => {
+        loadGroupsList();
+    }, 1500);
+
+    return;
+}
+            if(groupsListenerRef) groupsListenerRef.off();
+            groupsListenerRef = firebase.database().ref(`users/${currentUserProfile.uid}/groups`);
+const savedGroups =
+    localStorage.getItem("PERMANENT_GROUPS");
+
+if(savedGroups) {
+
+    const parsedGroups =
+        JSON.parse(savedGroups);
+
+    list.innerHTML = "";
+
+    Object.keys(parsedGroups).forEach(groupId => {
+
+        const groupVal =
+            parsedGroups[groupId];
+
+        const groupName =
+            groupVal.name;
+
+        const groupPic =
+            groupVal.pic || "🌐";
+
+        let picHtml =
+            (groupPic && groupPic.includes('http'))
+            ? `<img src="${groupPic}" class="w-8 h-8 rounded-full object-cover border border-indigo-500/50 shadow-md">`
+            : `<div class="text-xl bg-black/40 rounded-full w-8 h-8 flex items-center justify-center border border-indigo-500/50 shadow-md">${groupPic}</div>`;
+
+        list.innerHTML += `
+            <div class="glass-card p-2 rounded-lg flex justify-between items-center mb-2 border-l-2 border-l-indigo-500 shadow-sm">
+                <div class="flex items-center gap-3">
+                    ${picHtml}
+                    <span class="text-xs font-bold text-indigo-300">${groupName}</span>
+                </div>
+
+                <button onclick="openGroupChat('${groupId}', '${groupName.replace(/'/g, "\\'")}', '${groupPic}')"
+                class="bg-indigo-600/30 hover:bg-indigo-600 text-indigo-200 hover:text-white px-3 py-1 rounded text-xs font-bold transition shadow">
+                Open
+                </button>
+            </div>
+        `;
+
+    });
+
+}
+            groupsListenerRef.on('value', snap => {
+                if(snap.exists()) {
+                    list.innerHTML = "";
+localStorage.setItem(
+    "PERMANENT_GROUPS",
+    JSON.stringify(snap.val())
+);
+                    snap.forEach(child => {
+                        const groupId = child.key;
+                        const groupVal = child.val();
+                        
+                        // Support both legacy string-based groups and new object-based groups
+                        const groupName = typeof groupVal === 'string' ? groupVal : groupVal.name;
+                        const groupPic = typeof groupVal === 'string' ? "🌐" : (groupVal.pic || "🌐");
+
+                        let picHtml = (groupPic && groupPic.includes('http')) 
+                            ? `<img src="${groupPic}" class="w-8 h-8 rounded-full object-cover border border-indigo-500/50 shadow-md">` 
+                            : `<div class="text-xl bg-black/40 rounded-full w-8 h-8 flex items-center justify-center border border-indigo-500/50 shadow-md">${groupPic}</div>`;
+
+                        list.innerHTML += `
+                            <div class="glass-card p-2 rounded-lg flex justify-between items-center mb-2 border-l-2 border-l-indigo-500 shadow-sm">
+                                <div class="flex items-center gap-3">
+                                    ${picHtml}
+                                    <span class="text-xs font-bold text-indigo-300">${groupName}</span>
+                                </div>
+                                <button onclick="openGroupChat('${groupId}', '${groupName.replace(/'/g, "\\'")}', '${groupPic}')" class="bg-indigo-600/30 hover:bg-indigo-600 text-indigo-200 hover:text-white px-3 py-1 rounded text-xs font-bold transition shadow">Open</button>
+                            </div>
+                        `;
+                    });
+                } else {
+                       localStorage.removeItem("PERMANENT_GROUPS");
+                    list.innerHTML = `<div class="text-[10px] text-gray-500 italic">No permanent groups joined.</div>`;
+                }
+            });
+        }
+
+        let currentGroupChat = null;
+        let groupListenerRef = null;
+
+        function openGroupChat(groupId, groupName, groupPic = "👥") {
+            currentGroupChat = { id: groupId, name: groupName, pic: groupPic };
+            
+            let picHtml = (groupPic && groupPic.includes('http')) 
+                ? `<img src="${groupPic}" class="w-6 h-6 rounded-full object-cover inline-block mr-2 border border-indigo-400">` 
+                : `<span class="mr-2">${groupPic}</span>`;
+
+            document.getElementById('group-chat-title').innerHTML = `${picHtml} ${groupName}`;
+            document.getElementById('group-messages-container').innerHTML = "<div class='text-center text-xs text-gray-500 mt-2'>Connecting to Group Matrix...</div>";
+            document.getElementById('group-chat-modal').classList.remove('hidden');
+
+            if(groupListenerRef) groupListenerRef.off();
+
+            groupListenerRef = firebase.database().ref(`group_chats/${groupId}`);
+            groupListenerRef.on('value', snap => {
+                const container = document.getElementById('group-messages-container');
+                container.innerHTML = "";
+                if(snap.exists()) {
+                    snap.forEach(msgSnap => {
+                        let m = msgSnap.val();
+                        let isMe = m.senderUid === currentUserProfile.uid;
+                        
+                        let div = document.createElement('div');
+                        if(isMe) {
+                            div.className = "self-end bg-indigo-600/60 rounded-xl rounded-tr-none p-2 max-w-[80%] text-sm text-white shadow mb-1";
+                            div.innerHTML = `<div class="text-right text-[9px] text-indigo-200 mb-0.5">You</div><div>${m.text}</div>`;
+                        } else {
+                            div.className = "self-start bg-white/10 rounded-xl rounded-tl-none p-2 max-w-[80%] text-sm text-gray-200 shadow mb-1";
+                            div.innerHTML = `<div class="text-[9px] text-indigo-300 mb-0.5 font-bold">${m.senderName}</div><div>${m.text}</div>`;
+                        }
+                        container.appendChild(div);
+                    });
+                    container.scrollTop = container.scrollHeight;
+                } else {
+                    container.innerHTML = "<div class='text-center text-xs text-gray-500 mt-4'>No messages in this permanent group yet.</div>";
+                }
+            });
+        }
+
+        function closeGroupChat() {
+            if(groupListenerRef) groupListenerRef.off();
+            document.getElementById('group-chat-modal').classList.add('hidden');
+        }
+
+        function sendGroupMsg() {
+            if(!currentGroupChat || !isFirebaseActive) return;
+            const input = document.getElementById('group-msg-input');
+            const text = input.value.trim();
+            if(!text) return;
+
+            firebase.database().ref(`group_chats/${currentGroupChat.id}`).push({
+                senderUid: currentUserProfile.uid,
+                senderName: currentUserProfile.name,
+                text: text,
+                timestamp: Date.now()
+            });
+            input.value = "";
+        }
+
+    </script>
+</body>
+</html>
